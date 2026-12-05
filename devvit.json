@@ -1,0 +1,55 @@
+{
+  "name": "spirits-brief",
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "permissions": {
+    "reddit": true,
+    "redis": true,
+    "http": {
+      "enable": true,
+      "domains": ["api.github.com"]
+    }
+  },
+  "scheduler": {
+    "tasks": {
+      "brief-tick": {
+        "endpoint": "/internal/cron/tick",
+        "cron": "0 * * * *"
+      }
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Spirits Brief: post now",
+        "description": "Collect new posts and submit a brief immediately",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/post-now"
+      },
+      {
+        "label": "Spirits Brief: preview filter",
+        "description": "Log what the last 48h would keep or drop; posts nothing",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/preview"
+      },
+      {
+        "label": "Spirits Brief: test GitHub connection",
+        "description": "Check whether the app can reach api.github.com",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/github-test"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch"
+  },
+  "dev": {
+    "subreddit": "bugulaSpiritsBrief"
+  }
+}
