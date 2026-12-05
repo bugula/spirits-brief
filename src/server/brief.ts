@@ -106,7 +106,9 @@ export async function readItems(sinceMs: number): Promise<Item[]> {
   const items: Item[] = [];
   for (const r of rows) {
     try {
-      items.push(JSON.parse(r.member) as Item);
+      const i = JSON.parse(r.member) as Partial<Item>;
+      // Rows from the first app version lack these fields; skip them.
+      if (i.url && i.source && i.category && i.title && i.tag) items.push(i as Item);
     } catch {
       // skip a malformed row
     }
@@ -185,17 +187,19 @@ export function render(kind: BriefKind, c: Collected, now = new Date()): { title
 
 // ---------- run ----------
 
-export async function runBrief(kind: BriefKind): Promise<{ posted: boolean; kept: number; dropped: number; url?: string }> {
+/** Read the subreddits and store newly kept items. Runs hourly. */
+export async function collectAndStore(): Promise<Collected> {
   const c = await collect({ markSeen: true, ignoreSeen: false });
-  console.log(`[spirits-brief] ${kind}: kept ${c.kept.length}, dropped ${c.dropped.length}, errors ${c.errors.length}`);
+  console.log(`[spirits-brief] collect: kept ${c.kept.length}, dropped ${c.dropped.length}, errors ${c.errors.length}`);
+  return c;
+}
 
-  // Updates stay quiet when there is nothing worth reading.
-  if (kind === 'update' && c.kept.length === 0 && c.errors.length === 0) {
-    return { posted: false, kept: 0, dropped: c.dropped.length };
-  }
-
-  const { title, text } = render(kind, c);
+/** Post a digest of the last 24 hours of stored items to r/bugulaSpiritsBrief (manual only). */
+export async function postDigest(): Promise<{ kept: number; url: string }> {
+  await collectAndStore();
+  const kept = await readItems(Date.now() - 86400_000);
+  const { title, text } = render('manual', { kept, dropped: [], errors: [] });
   const post = await reddit.submitPost({ subredditName: TARGET_SUBREDDIT, title, text });
   console.log(`[spirits-brief] posted ${post.permalink}`);
-  return { posted: true, kept: c.kept.length, dropped: c.dropped.length, url: link(post.permalink) };
+  return { kept: kept.length, url: link(post.permalink) };
 }

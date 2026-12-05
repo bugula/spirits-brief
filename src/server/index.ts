@@ -1,11 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, getServerPort } from '@devvit/web/server';
-import { collect, easternHour, runBrief, type BriefKind } from './brief.ts';
-
-// Hours (US Eastern) when the brief runs. The scheduler ticks hourly in UTC;
-// checking the Eastern hour here keeps 6am correct across daylight saving.
-const MORNING_HOUR = 6;
-const UPDATE_HOURS = [10, 14, 18, 22];
+import { collect, collectAndStore, postDigest } from './brief.ts';
+import { pushRedditItems } from './github.ts';
 
 function send(res: ServerResponse, status: number, body: unknown) {
   // Devvit requires an explicit Content-Length on every response.
@@ -20,6 +16,17 @@ const toast = (text: string, appearance: 'success' | 'neutral' = 'neutral') => (
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** Collect new posts, then write the last 7 days of kept items to the GitHub repo. */
+async function sync(): Promise<string> {
+  const c = await collectAndStore();
+  const r = await pushRedditItems();
+  const msg = r.pushed
+    ? `Synced: ${c.kept.length} new, ${r.count} items sent to the site.`
+    : `Not sent to the site (${r.reason}); ${c.kept.length} new items stored.`;
+  console.log(`[spirits-brief] ${msg}`);
+  return msg;
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse) {
   // Drain the JSON body; none of these endpoints need its contents.
   for await (const _ of req) void _;
@@ -27,31 +34,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   try {
     switch (path) {
-      case '/internal/menu/github-test': {
-        try {
-          const r = await fetch('https://api.github.com/zen', {
-            headers: { 'User-Agent': 'spirits-brief-devvit', Accept: 'application/vnd.github+json' },
-          });
-          const text = (await r.text()).slice(0, 120);
-          console.log(`[spirits-brief] GitHub test: HTTP ${r.status} ${text}`);
-          return send(res, 200, toast(`GitHub reachable: HTTP ${r.status}, "${text}"`, r.ok ? 'success' : 'neutral'));
-        } catch (e) {
-          console.error(`[spirits-brief] GitHub test failed: ${errMsg(e)}`);
-          return send(res, 200, toast(`GitHub NOT reachable: ${errMsg(e)}`));
-        }
-      }
-
+      // Hourly (devvit.json scheduler).
       case '/internal/cron/tick': {
-        const hour = easternHour(new Date());
-        const kind: BriefKind | undefined =
-          hour === MORNING_HOUR ? 'morning' : UPDATE_HOURS.includes(hour) ? 'update' : undefined;
-        if (kind) await runBrief(kind);
+        await sync();
         return send(res, 200, {});
       }
 
+      case '/internal/menu/sync': {
+        return send(res, 200, toast(await sync(), 'success'));
+      }
+
       case '/internal/menu/post-now': {
-        const r = await runBrief('manual');
-        return send(res, 200, toast(`Posted brief: ${r.kept} kept, ${r.dropped} filtered out.`, 'success'));
+        const r = await postDigest();
+        return send(res, 200, toast(`Posted a digest of ${r.kept} items from the last 24 hours.`, 'success'));
       }
 
       case '/internal/menu/preview': {

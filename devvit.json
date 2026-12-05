@@ -23,8 +23,8 @@
   "menu": {
     "items": [
       {
-        "label": "Spirits Brief: post now",
-        "description": "Collect new posts and submit a brief immediately",
+        "label": "Spirits Brief: post digest here",
+        "description": "Post the last 24 hours of items to this subreddit",
         "forUserType": "moderator",
         "location": "subreddit",
         "endpoint": "/internal/menu/post-now"
@@ -37,13 +37,22 @@
         "endpoint": "/internal/menu/preview"
       },
       {
-        "label": "Spirits Brief: test GitHub connection",
-        "description": "Check whether the app can reach api.github.com",
+        "label": "Spirits Brief: sync to site now",
+        "description": "Collect new posts and send them to the GitHub site",
         "forUserType": "moderator",
         "location": "subreddit",
-        "endpoint": "/internal/menu/github-test"
+        "endpoint": "/internal/menu/sync"
       }
     ]
+  },
+  "settings": {
+    "global": {
+      "githubToken": {
+        "type": "string",
+        "label": "GitHub token (contents: write on bugula/spirits-brief only)",
+        "isSecret": true
+      }
+    }
   },
   "scripts": {
     "build": "node build.mjs",
