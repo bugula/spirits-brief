@@ -57,14 +57,6 @@ const cellar = (label: string): StoreListing => ({
   kind: 'shopify',
   url: `https://cellar.com/collections/spirits-${label.toLowerCase()}`,
 });
-const cx = (label: string): StoreListing => ({
-  store: 'Cognac Expert',
-  label,
-  category: 'Brandy',
-  kind: 'prestashop',
-  url: `https://www.cognac-expert.com/${label.toLowerCase()}/?order=product.date_add.desc`,
-  link: `https://www.cognac-expert.com/${label.toLowerCase()}/`,
-});
 const ott = (label: string, path: string): StoreListing => ({
   store: 'Old Town Tequila',
   label,
@@ -113,9 +105,6 @@ export const STORE_LISTINGS: StoreListing[] = [
   cellar('Armagnac'),
   cellar('Brandy'),
   cellar('Cognac'),
-  cx('Cognac'),
-  cx('Armagnac'),
-  cx('Calvados'),
   ott('Agave spirits', 'agave-spirits'),
   ott('Mezcal', 'mezcal'),
 ];
