@@ -95,6 +95,14 @@ export const STORE_LISTINGS: StoreListing[] = [
   fd('Calvados', 'Brandy'),
   fd('Marc', 'Brandy'),
   {
+    store: 'Palate Project',
+    label: 'Sake',
+    category: 'Sake & Shochu',
+    kind: 'shopify',
+    url: 'https://palateproject.co/collections/all',
+    match: /\bAlcohol\b(?!-Free)/, // product type; skips glassware and merchandise
+  },
+  {
     store: 'Authentic Spirits',
     label: 'New products',
     category: 'keywords',
