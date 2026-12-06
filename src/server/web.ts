@@ -11,6 +11,8 @@ export type WebItem = {
   excerpt?: string;
   /** publishedAt is a calendar date only (no meaningful time of day). */
   dateOnly?: boolean;
+  /** Preview image URL (feed thumbnail or the page's og:image). */
+  image?: string;
 };
 export type WebDrop = { url: string; title: string; reason: string };
 export type WebResult = { items: WebItem[]; dropped: WebDrop[]; seenUrls: string[] };
@@ -36,21 +38,97 @@ export function decodeEntities(s: string): string {
 const stripTags = (html: string) => decodeEntities(decodeEntities(html).replace(/<[^>]*>/g, ' '));
 const clip = (s: string, n = 300) => (s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s);
 
-export function parseAtom(xml: string): { url: string; title: string; publishedAt: number; excerpt?: string }[] {
-  const out: { url: string; title: string; publishedAt: number; excerpt?: string }[] = [];
-  for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
-    const e = m[1];
+export type FeedEntry = {
+  url: string;
+  title: string;
+  publishedAt: number;
+  excerpt?: string;
+  image?: string;
+  categories: string[];
+};
+
+/** Bigger versions of known tiny feed thumbnails. */
+function upsizeImage(url: string): string {
+  return url
+    .replace(/\/s72-c(-[a-z0-9]+)?\//, '/s400/') // Blogger
+    .replace(/=s72-c(-[a-z0-9]+)?$/, '=s400'); // Blogger, newer URL form
+}
+
+/** First image URL in a feed entry: media tags, an image enclosure, then an <img> in the content. */
+export function feedImage(entry: string): string | undefined {
+  const raw =
+    /<media:thumbnail[^>]*\burl="([^"]+)"/i.exec(entry)?.[1] ??
+    /<media:content[^>]*\burl="([^"]+\.(?:jpe?g|png|webp|gif)[^"]*)"/i.exec(entry)?.[1] ??
+    /<media:content[^>]*medium="image"[^>]*\burl="([^"]+)"/i.exec(entry)?.[1] ??
+    /<enclosure[^>]*\burl="([^"]+)"[^>]*type="image\//i.exec(entry)?.[1] ??
+    /<enclosure[^>]*type="image\/[^"]*"[^>]*\burl="([^"]+)"/i.exec(entry)?.[1] ??
+    /<img[^>]*?\bsrc=["']([^"']+)["']/i.exec(decodeEntities(entry))?.[1];
+  if (!raw) return undefined;
+  const url = decodeEntities(raw);
+  return /^https?:\/\//.test(url) ? upsizeImage(url) : undefined;
+}
+
+/** Atom <entry> or RSS <item> elements. */
+export function parseFeed(xml: string): FeedEntry[] {
+  const out: FeedEntry[] = [];
+  for (const m of xml.matchAll(/<(entry|item)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g)) {
+    const e = m[2];
     const title = /<title[^>]*>([\s\S]*?)<\/title>/.exec(e)?.[1];
-    const url = (/<link[^>]*rel="alternate"[^>]*href="([^"]+)"/.exec(e) ?? /<link[^>]*href="([^"]+)"/.exec(e))?.[1];
-    const date = (/<published>([^<]+)<\/published>/.exec(e) ?? /<updated>([^<]+)<\/updated>/.exec(e))?.[1];
-    const summary = /<summary[^>]*>([\s\S]*?)<\/summary>/.exec(e)?.[1];
-    const publishedAt = date ? Date.parse(date) : NaN;
+    const url = (
+      /<link[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)/.exec(e) ??
+      /<link(?![^>]*rel=["'](?:replies|edit|self))[^>]*href=["']([^"']+)/.exec(e) ??
+      /<link>([^<]+)<\/link>/.exec(e)
+    )?.[1];
+    const date = (
+      /<published>([^<]+)<\/published>/.exec(e) ??
+      /<pubDate>([^<]+)<\/pubDate>/.exec(e) ??
+      /<updated>([^<]+)<\/updated>/.exec(e)
+    )?.[1];
+    const summary = (
+      /<summary[^>]*>([\s\S]*?)<\/summary>/.exec(e) ??
+      /<description>([\s\S]*?)<\/description>/.exec(e) ??
+      /<content[^>]*>([\s\S]*?)<\/content>/.exec(e) // Blogger has the full post only
+    )?.[1];
+    const categories = [
+      ...[...e.matchAll(/<category[^>]*>([\s\S]*?)<\/category>/g)].map((c) => decodeEntities(c[1])),
+      ...[...e.matchAll(/<category[^>]*\bterm=["']([^"']+)/g)].map((c) => decodeEntities(c[1])),
+    ];
+    const publishedAt = date ? Date.parse(date.trim()) : NaN;
     if (title && url && !Number.isNaN(publishedAt)) {
-      const excerpt = summary ? clip(stripTags(summary)) : '';
-      out.push({ url: decodeEntities(url), title: decodeEntities(title), publishedAt, ...(excerpt ? { excerpt } : {}) });
+      const excerpt = summary
+        ? clip(stripTags(summary).replace(/\s*The post .* appeared first on .*$/, '').replace(/\s*\[(…|\.\.\.)\]\s*$/, '…'))
+        : '';
+      const image = feedImage(e);
+      out.push({
+        url: decodeEntities(url).trim(),
+        title: decodeEntities(title),
+        publishedAt,
+        categories,
+        ...(excerpt ? { excerpt } : {}),
+        ...(image ? { image } : {}),
+      });
     }
   }
   return out;
+}
+
+/** og:image (or twitter:image) of a page. */
+export function parsePageImage(html: string): string | undefined {
+  const raw =
+    /<meta[^>]+property="og:image(?::url)?"[^>]+content="([^"]+)"/i.exec(html)?.[1] ??
+    /<meta[^>]+content="([^"]+)"[^>]+property="og:image(?::url)?"/i.exec(html)?.[1] ??
+    /<meta[^>]+name="twitter:image"[^>]+content="([^"]+)"/i.exec(html)?.[1];
+  const url = raw ? decodeEntities(raw) : undefined;
+  return url && /^https?:\/\//.test(url) ? url : undefined;
+}
+
+/** Looks up a page's og:image; undefined on any failure. */
+export async function fetchPageImage(url: string): Promise<string | undefined> {
+  try {
+    return parsePageImage(await get(url));
+  } catch {
+    return undefined;
+  }
 }
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December';
@@ -115,17 +193,42 @@ export async function readWebSource(src: WebSource, cutoff: number, seen: Set<st
   const dropped: WebDrop[] = [];
   const seenUrls: string[] = [];
 
-  if (src.kind === 'atom') {
-    for (const e of parseAtom(await get(src.url))) {
+  if (src.kind === 'feed') {
+    let imageFetches = 0;
+    for (const e of parseFeed(await get(src.url))) {
       if (e.publishedAt < cutoff || seen.has(e.url)) continue;
       seenUrls.push(e.url);
-      const category = src.category === 'keywords' ? categoryFor(e.title) : src.category;
+      if (src.onlyCategories && !e.categories.some((c) => src.onlyCategories!.test(c))) {
+        dropped.push({ url: e.url, title: e.title, reason: 'off-topic' });
+        continue;
+      }
+      const category =
+        src.category === 'keywords'
+          ? categoryFor(e.title)
+          : src.byKeywords
+            ? (categoryFor(e.title, true) ?? src.category)
+            : src.category;
       if (!category) {
         dropped.push({ url: e.url, title: e.title, reason: 'off-topic' });
         continue;
       }
       const v = classify(e.title);
-      items.push({ ...e, category, tag: v.keep ? v.tag : src.defaultTag });
+      const byCat = src.tagByCategory?.find(([re]) => e.categories.some((c) => re.test(c)))?.[1];
+      // Feeds without images: use the article's own preview image.
+      let image = e.image;
+      if (!image && imageFetches < MAX_PAGE_FETCHES) {
+        imageFetches++;
+        image = await fetchPageImage(e.url);
+      }
+      items.push({
+        url: e.url,
+        title: e.title,
+        publishedAt: e.publishedAt,
+        category,
+        tag: v.keep ? v.tag : (byCat ?? src.defaultTag),
+        ...(e.excerpt ? { excerpt: e.excerpt } : {}),
+        ...(image ? { image } : {}),
+      });
     }
     return { items, dropped, seenUrls };
   }
@@ -157,6 +260,7 @@ export async function readWebSource(src: WebSource, cutoff: number, seen: Set<st
         category: src.category,
         tag: c.tag,
         ...(excerpt ? { excerpt } : {}),
+        ...(parsePageImage(html) ? { image: parsePageImage(html) } : {}),
         dateOnly: true, // sitemap times are batch stamps, page dates have no time
       });
     } catch {

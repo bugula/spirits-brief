@@ -23,6 +23,8 @@ export type Item = {
   flair?: string;
   /** Start of the post's text, for summaries on the site. */
   excerpt?: string;
+  /** Preview image (Reddit's thumbnail of the post's image or link). */
+  image?: string;
 };
 export type Dropped = { source: string; title: string; url: string; reason: string };
 export type Collected = { kept: Item[]; dropped: Dropped[]; errors: string[] };
@@ -30,6 +32,22 @@ export type BriefKind = 'morning' | 'update' | 'manual';
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const link = (permalink: string) => `https://www.reddit.com${permalink}`;
+
+type RedditPost = Awaited<ReturnType<ReturnType<typeof reddit.getNewPosts>['all']>>[number];
+
+/** Best preview image for a post: the higher-resolution enriched thumbnail, else the basic one. */
+async function postImage(p: RedditPost): Promise<string | undefined> {
+  let url: string | undefined;
+  try {
+    const t = await p.getEnrichedThumbnail();
+    if (t && !t.isObfuscatedDefault) url = t.image.url;
+  } catch {
+    // fall back below
+  }
+  if (!url && !p.nsfw) url = p.thumbnail?.url;
+  url = url?.replace(/&amp;/g, '&');
+  return url && /^https:\/\//.test(url) ? url : undefined;
+}
 
 async function loadSeen(): Promise<Set<string>> {
   const members = await redis.zRange(SEEN_KEY, 0, -1);
@@ -69,8 +87,10 @@ export async function collect(opts: { markSeen: boolean; ignoreSeen: boolean }):
       const verdict = classify(p.title, flair);
       if (verdict.keep) {
         const excerpt = p.body?.replace(/\s+/g, ' ').trim().slice(0, 600);
+        const image = await postImage(p);
         kept.push({
           ...(excerpt ? { excerpt } : {}),
+          ...(image ? { image } : {}),
           id: p.id,
           source,
           category: s.category,

@@ -5,7 +5,7 @@
 //     SPIRITS_BRIEF_DEVVIT_TOKEN are set
 //  4. writes data/items.json and _site/index.html
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { readWebSource } from '../src/server/web.ts';
+import { fetchPageImage, readWebSource } from '../src/server/web.ts';
 import { WEB_SOURCES, type Category } from '../src/server/sources.ts';
 import type { Tag } from '../src/server/filter.ts';
 import { renderPage } from './render.ts';
@@ -21,6 +21,9 @@ export type SiteItem = {
   author?: string;
   excerpt?: string;
   dateOnly?: boolean;
+  image?: string;
+  /** Set once a missing image was looked up, so it isn't retried every hour. */
+  imageChecked?: boolean;
 };
 
 const DATA_FILE = 'data/items.json';
@@ -36,13 +39,14 @@ async function loadItems(): Promise<SiteItem[]> {
 }
 
 async function fetchWeb(existing: Map<string, SiteItem>, notes: string[]): Promise<SiteItem[]> {
-  const hasWebItems = [...existing.values()].some((i) => !i.source.startsWith('r/'));
-  const cutoff = Date.now() - (hasWebItems ? 2 : 7) * DAY; // first run backfills a week
+  const known = new Set([...existing.values()].map((i) => i.source));
   const seen = new Set(existing.keys());
   const out: SiteItem[] = [];
 
   for (const src of WEB_SOURCES) {
     try {
+      // A source seen before needs 2 days; a new one backfills a week.
+      const cutoff = Date.now() - (known.has(src.name) ? 2 : 7) * DAY;
       const r = await readWebSource(src, cutoff, seen);
       for (const i of r.items) {
         seen.add(i.url);
@@ -56,6 +60,7 @@ async function fetchWeb(existing: Map<string, SiteItem>, notes: string[]): Promi
           publishedAt: i.publishedAt,
           ...(i.excerpt ? { excerpt: i.excerpt } : {}),
           ...(i.dateOnly ? { dateOnly: true } : {}),
+          ...(i.image ? { image: i.image } : {}),
         });
       }
       console.log(`${src.name} (${src.url}): +${r.items.length}, ${r.dropped.length} off-topic`);
@@ -77,6 +82,7 @@ type DevvitItem = {
   createdAt: number;
   tag: Tag;
   excerpt?: string;
+  image?: string;
 };
 
 // The Devvit app writes its kept items to this file in the repo (via the GitHub API).
@@ -107,6 +113,7 @@ async function fetchReddit(notes: string[]): Promise<{ items: SiteItem[]; connec
         publishedAt: i.createdAt,
         author: i.author,
         ...(i.excerpt ? { excerpt: i.excerpt } : {}),
+        ...(i.image ? { image: i.image } : {}),
       })),
     };
   } catch (e) {
@@ -121,7 +128,25 @@ const byId = new Map((await loadItems()).map((i) => [i.id, i]));
 const before = byId.size;
 
 const [web, reddit] = await Promise.all([fetchWeb(byId, notes), fetchReddit(notes)]);
-for (const i of [...web, ...reddit.items]) if (!byId.has(i.id)) byId.set(i.id, i);
+for (const i of [...web, ...reddit.items]) {
+  const old = byId.get(i.id);
+  if (!old) byId.set(i.id, i);
+  else if (i.image && !old.image) old.image = i.image; // Reddit items gain images after the fact
+}
+
+// Items collected before thumbnails existed: look up a few website images per run.
+const BACKFILL_PER_RUN = 40;
+const needImage = [...byId.values()]
+  .filter((i) => !i.image && !i.imageChecked && !i.source.startsWith('r/') && i.publishedAt > Date.now() - 30 * DAY)
+  .slice(0, BACKFILL_PER_RUN);
+await Promise.all(
+  needImage.map(async (i) => {
+    const image = await fetchPageImage(i.url);
+    if (image) i.image = image;
+    i.imageChecked = true;
+  })
+);
+if (needImage.length) console.log(`image backfill: ${needImage.filter((i) => i.image).length}/${needImage.length}`);
 
 const cutoff = Date.now() - KEEP_DAYS * DAY;
 const items = [...byId.values()].filter((i) => i.publishedAt >= cutoff).sort((a, b) => b.publishedAt - a.publishedAt);

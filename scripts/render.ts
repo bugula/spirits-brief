@@ -62,7 +62,7 @@ export function renderPage(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spirits Brief</title>
-<meta name="description" content="Releases, news and reviews: brandy, whiskey, agave, sake and shochu.">
+<meta name="description" content="Releases, news and reviews: brandy, whiskey, agave, sake, shochu and more.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M9 4h14l-2 13a5 5 0 0 1-10 0z' fill='%23b4691f'/><rect x='15' y='21' width='2' height='6' fill='%23b4691f'/><rect x='10' y='27' width='12' height='2' rx='1' fill='%23b4691f'/></svg>">
 <style>
 :root {
@@ -95,6 +95,10 @@ h1 .glass { color: var(--accent); }
 .day h2 .rel { color: var(--ink); }
 .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.item.has-img { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; align-items: start; }
+.thumb { display: block; width: 88px; height: 88px; border-radius: 8px; overflow: hidden; background: var(--line); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (max-width: 420px) { .item.has-img { grid-template-columns: minmax(0, 1fr) 72px; } .thumb { width: 72px; height: 72px; } }
 .item a { color: var(--ink); text-decoration: none; font-weight: 600; line-height: 1.35; }
 .item a:hover { text-decoration: underline; text-decoration-color: var(--accent); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; color: var(--muted); font-size: 0.82rem; }
@@ -164,13 +168,21 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
 }
 
 function renderItem(i: SiteItem): string {
+  const thumb = i.image
+    ? `
+          <a class="thumb" href="${esc(i.url)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(
+            i.image
+          )}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.closest('.item').classList.remove('has-img');this.parentNode.remove()"></a>`
+    : '';
   return `
-        <li class="item" data-cat="${slug(i.category)}">
+        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}">
+          <div class="body">
           <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>${
             i.excerpt ? `\n          <p class="excerpt">${esc(i.excerpt)}</p>` : ''
           }
           <div class="meta"><span class="tag ${i.tag}">${TAG_LABEL[i.tag]}</span><span>${esc(i.category)}</span><span>${esc(
             i.source
           )}</span>${i.dateOnly ? '' : `<span>${esc(timeLabel(i.publishedAt))}</span>`}</div>
+          </div>${thumb}
         </li>`;
 }
