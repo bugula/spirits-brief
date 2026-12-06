@@ -1,9 +1,11 @@
 // Renders the Spirits Brief page as one self-contained HTML file.
 import { CATEGORIES, SUBREDDITS, WEB_SOURCES } from '../src/server/sources.ts';
 import type { SiteItem } from './build-site.ts';
+import { STORE_LISTINGS, type StoreItem } from './stores.ts';
 
 const TZ = 'America/New_York';
 const SHOW_DAYS = 30;
+const STORE_DAYS = 30;
 const TAG_LABEL = { release: 'Release', news: 'News', review: 'Review' } as const;
 
 const esc = (s: string) =>
@@ -19,8 +21,27 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 export function renderPage(
   all: SiteItem[],
-  opts: { now: number; redditConnected: boolean; notes: string[] }
+  opts: { now: number; redditConnected: boolean; notes: string[]; storeItems: StoreItem[]; storeNotes: string[] }
 ): string {
+  const storeItems = opts.storeItems.filter((i) => i.foundAt >= opts.now - STORE_DAYS * 86400_000);
+  const storeDays = new Map<string, StoreItem[]>();
+  for (const i of storeItems) {
+    const k = dayKey(i.foundAt);
+    if (!storeDays.has(k)) storeDays.set(k, []);
+    storeDays.get(k)!.push(i);
+  }
+  const storeSections = [...storeDays.entries()]
+    .map(([k, list]) => {
+      const rel = k === dayKey(opts.now) ? 'Today' : k === dayKey(opts.now - 86400_000) ? 'Yesterday' : '';
+      return `
+    <section class="day">
+      <h2>${rel ? `<span class="rel">${rel}</span> ` : ''}<span>${esc(dayLabel(list[0].foundAt))}</span></h2>
+      <ol class="items">${list.map(renderStoreItem).join('')}
+      </ol>
+    </section>`;
+    })
+    .join('');
+  const storeNames = [...new Set(STORE_LISTINGS.map((l) => l.store))];
   const items = all.filter((i) => i.publishedAt >= opts.now - SHOW_DAYS * 86400_000);
   const today = dayKey(opts.now);
   const yesterday = dayKey(opts.now - 86400_000);
@@ -83,8 +104,15 @@ h1 { font: 700 2.1rem/1.1 "Iowan Old Style", "Palatino Linotype", Georgia, serif
 h1 .glass { color: var(--accent); }
 .sub { color: var(--muted); margin: 6px 0 0; }
 .updated { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
-.filters { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 0;
-  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.bar { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+.views { display: flex; gap: 18px; padding-top: 10px; }
+.view { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 4px 0; cursor: pointer;
+  border-bottom: 2px solid transparent; }
+.view span { font-weight: 400; font-size: 0.8rem; }
+.view[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.price { color: var(--ink); font-weight: 600; }
+.filters { padding: 10px 0 12px;
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .filters::-webkit-scrollbar { display: none; }
 .chip { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink);
   border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.9rem; cursor: pointer; }
@@ -119,9 +147,26 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
     <p class="sub">Releases, news and reviews from the places worth following.</p>
     <p class="updated">Updated ${esc(dayLabel(opts.now))}, ${esc(timeLabel(opts.now))} ET</p>
   </header>
-  <nav class="filters" aria-label="Filter by category">${chips}</nav>
-  <main id="feed">${sections || '<p class="empty">Nothing collected yet. Check back after the next update.</p>'}
-    <p class="empty hidden" id="none">Nothing in this category in the last ${SHOW_DAYS} days.</p>
+  <div class="bar">
+    <nav class="views" aria-label="View">
+      <button class="view" data-view="brief" aria-pressed="true">Brief</button>
+      <button class="view" data-view="stores" aria-pressed="false">New in stores <span>${storeItems.length}</span></button>
+    </nav>
+    <nav class="filters" aria-label="Filter by category">${chips}</nav>
+  </div>
+  <main id="brief" class="view-pane">${sections || '<p class="empty">Nothing collected yet. Check back after the next update.</p>'}
+    <p class="empty hidden none">Nothing in this category in the last ${SHOW_DAYS} days.</p>
+  </main>
+  <main id="stores" class="view-pane hidden">
+    <p class="sub">Products that showed up on these store pages for the first time. Miniatures are left out.</p>${
+      storeSections ||
+      '<p class="empty">No new listings yet. The first check records what each store already has; anything added after that shows up here.</p>'
+    }
+    <p class="empty hidden none">No new listings in this category in the last ${STORE_DAYS} days.</p>${
+      opts.storeNotes.length
+        ? `<div class="notes">${opts.storeNotes.map((n) => `Couldn't check ${esc(n)}`).join('<br>')}</div>`
+        : ''
+    }
   </main>
   ${
     opts.notes.length || !opts.redditConnected
@@ -133,16 +178,27 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
   }
   <footer>
     Sources: ${esc(webNames.join(', '))}${opts.redditConnected ? `, ${esc(subs.join(', '))}` : ''}.<br>
+    Stores watched: ${esc(storeNames.join(', '))}.<br>
     Updated hourly. Showing the last ${SHOW_DAYS} days.
   </footer>
 </div>
 <script>
 (() => {
   const chips = [...document.querySelectorAll('.chip')];
-  const apply = (cat) => {
+  const views = [...document.querySelectorAll('.view')];
+  let cat = 'all', view = 'brief';
+  const apply = () => {
     chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.cat === cat)));
+    views.forEach((v) => v.setAttribute('aria-pressed', String(v.dataset.view === view)));
+    document.querySelectorAll('.view-pane').forEach((p) => p.classList.toggle('hidden', p.id !== view));
+    const pane = document.getElementById(view);
+    const all = [...pane.querySelectorAll('.item')];
+    chips.forEach((c) => {
+      const n = all.filter((it) => c.dataset.cat === 'all' || it.dataset.cat === c.dataset.cat).length;
+      c.querySelector('span').textContent = n;
+    });
     let shown = 0;
-    document.querySelectorAll('.day').forEach((day) => {
+    pane.querySelectorAll('.day').forEach((day) => {
       let n = 0;
       day.querySelectorAll('.item').forEach((it) => {
         const on = cat === 'all' || it.dataset.cat === cat;
@@ -152,14 +208,18 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
       day.classList.toggle('hidden', n === 0);
       shown += n;
     });
-    const none = document.getElementById('none');
-    if (none) none.classList.toggle('hidden', shown > 0 || !document.querySelector('.day'));
-    try { localStorage.setItem('sb-cat', cat); } catch {}
+    const none = pane.querySelector('.none');
+    if (none) none.classList.toggle('hidden', shown > 0 || !pane.querySelector('.day'));
+    try { localStorage.setItem('sb-cat', cat); localStorage.setItem('sb-view', view); } catch {}
   };
-  chips.forEach((c) => c.addEventListener('click', () => apply(c.dataset.cat)));
-  let saved = 'all';
-  try { saved = localStorage.getItem('sb-cat') || 'all'; } catch {}
-  if (chips.some((c) => c.dataset.cat === saved)) apply(saved);
+  chips.forEach((c) => c.addEventListener('click', () => { cat = c.dataset.cat; apply(); }));
+  views.forEach((v) => v.addEventListener('click', () => { view = v.dataset.view; apply(); }));
+  try {
+    const sc = localStorage.getItem('sb-cat'), sv = localStorage.getItem('sb-view');
+    if (chips.some((c) => c.dataset.cat === sc)) cat = sc;
+    if (views.some((v) => v.dataset.view === sv)) view = sv;
+  } catch {}
+  apply();
 })();
 </script>
 </body>
@@ -183,6 +243,24 @@ function renderItem(i: SiteItem): string {
           <div class="meta"><span class="tag ${i.tag}">${TAG_LABEL[i.tag]}</span><span>${esc(i.category)}</span><span>${esc(
             i.source
           )}</span>${i.dateOnly ? '' : `<span>${esc(timeLabel(i.publishedAt))}</span>`}</div>
+          </div>${thumb}
+        </li>`;
+}
+
+function renderStoreItem(i: StoreItem): string {
+  const thumb = i.image
+    ? `
+          <a class="thumb" href="${esc(i.url)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(
+            i.image
+          )}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.closest('.item').classList.remove('has-img');this.parentNode.remove()"></a>`
+    : '';
+  return `
+        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}">
+          <div class="body">
+          <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>
+          <div class="meta">${i.price ? `<span class="price">${esc(i.price)}</span>` : ''}<span>${esc(i.store)}</span><span>${esc(
+            i.listing
+          )}</span><span>${esc(i.category)}</span></div>
           </div>${thumb}
         </li>`;
 }

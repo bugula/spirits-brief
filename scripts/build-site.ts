@@ -9,6 +9,7 @@ import { fetchPageImage, readWebSource } from '../src/server/web.ts';
 import { WEB_SOURCES, type Category } from '../src/server/sources.ts';
 import type { Tag } from '../src/server/filter.ts';
 import { renderPage } from './render.ts';
+import { checkStores, type StoreState } from './stores.ts';
 
 export type SiteItem = {
   id: string; // URL for websites, Reddit post id for Reddit
@@ -151,9 +152,27 @@ if (needImage.length) console.log(`image backfill: ${needImage.filter((i) => i.i
 const cutoff = Date.now() - KEEP_DAYS * DAY;
 const items = [...byId.values()].filter((i) => i.publishedAt >= cutoff).sort((a, b) => b.publishedAt - a.publishedAt);
 
+// Store listings: products that appeared on watched store pages for the first time.
+const STORES_FILE = 'data/stores.json';
+let storeState: StoreState = { seen: {}, items: [] };
+try {
+  storeState = JSON.parse(await readFile(STORES_FILE, 'utf8')) as StoreState;
+} catch {
+  // first run
+}
+const storeNotes: string[] = [];
+storeState = await checkStores(storeState, storeNotes);
+
 await mkdir('data', { recursive: true });
+await writeFile(STORES_FILE, JSON.stringify(storeState) + '\n');
 await writeFile(DATA_FILE, JSON.stringify(items, null, 1) + '\n');
 await mkdir('_site', { recursive: true });
-await writeFile('_site/index.html', renderPage(items, { now: Date.now(), redditConnected: reddit.connected, notes }));
+await writeFile('_site/index.html', renderPage(items, {
+    now: Date.now(),
+    redditConnected: reddit.connected,
+    notes,
+    storeItems: storeState.items,
+    storeNotes,
+  }));
 await writeFile('_site/.nojekyll', '');
 console.log(`items: ${before} -> ${items.length}; wrote _site/index.html`);
