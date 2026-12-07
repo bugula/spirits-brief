@@ -353,7 +353,9 @@ export function isMiniature(name: string): boolean {
   return /\b(?:[1-9]|10)\s?cl\b|\b(?:[1-9]|[1-9]\d|100)\s?ml\b|\bminiatures?\b|\bmini\b|\bsamples?\b/i.test(name);
 }
 
-export const listingKey = (l: StoreListing) => `${l.store}|${l.label}`;
+/** Includes the URL, so pointing a listing at a different page starts it fresh instead of flagging everything as new. */
+export const listingKey = (l: StoreListing) => `${l.store}|${l.label}|${l.url}`;
+const legacyKey = (l: StoreListing) => `${l.store}|${l.label}`; // before URLs were part of the key
 
 export type StoreState = {
   /** Product ids seen per listing; a listing without an entry hasn't been checked yet. */
@@ -379,6 +381,9 @@ export async function checkStores(state: StoreState, notes: string[], now = Date
   );
   for (const r of results) {
     const key = listingKey(r.l);
+    // One-time move of state saved under the old key (all listings' URLs were current when it was written).
+    if (!seen[key] && seen[legacyKey(r.l)]) seen[key] = seen[legacyKey(r.l)];
+    delete seen[legacyKey(r.l)];
     if ('error' in r) {
       notes.push(`${r.l.store} (${r.l.label}): ${r.error}`);
       console.error(`store ${key}: ${r.error}`);
