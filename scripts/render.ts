@@ -105,14 +105,22 @@ h1 .glass { color: var(--accent); }
 .sub { color: var(--muted); margin: 6px 0 0; }
 .updated { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
 .bar { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
-.views { display: flex; gap: 18px; padding-top: 10px; }
+.views { display: flex; align-items: center; gap: 18px; padding-top: 10px; }
 .view { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 4px 0; cursor: pointer;
   border-bottom: 2px solid transparent; }
 .view span { font-weight: 400; font-size: 0.8rem; }
 .view[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .price { color: var(--ink); font-weight: 600; }
-.filters { padding: 10px 0 12px;
-  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.filters { padding: 10px 0 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 480px) {
+  .wrap { padding: 0 12px 48px; }
+  h1 { font-size: 1.8rem; }
+  .views { gap: 14px; }
+  .filters { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 8px 12px 10px; }
+  .filters::-webkit-scrollbar { display: none; }
+  .chip { padding: 5px 10px; font-size: 0.85rem; }
+  .item { padding: 11px 12px; }
+}
 .filters::-webkit-scrollbar { display: none; }
 .chip { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink);
   border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.9rem; cursor: pointer; }
@@ -121,8 +129,20 @@ h1 .glass { color: var(--accent); }
 .chip[aria-pressed="true"] span { color: inherit; opacity: 0.7; }
 .day h2 { font: 600 1.05rem/1.3 "Iowan Old Style", "Palatino Linotype", Georgia, serif; margin: 28px 0 10px; color: var(--muted); }
 .day h2 .rel { color: var(--ink); }
-.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.items { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  min-width: 0; overflow-wrap: anywhere; }
+.item .body { min-width: 0; }
+.item.is-new { border-color: var(--accent); }
+.new-tag { background: var(--accent); color: var(--bg); font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.05em; border-radius: 4px; padding: 1px 5px; }
+.badge { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; margin-left: 5px;
+  border-radius: 999px; background: var(--accent); color: var(--bg); font-size: 0.7rem; font-weight: 700; text-align: center;
+  vertical-align: 1px; }
+.badge[hidden] { display: none; }
+.mark-read { margin-left: auto; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.85rem;
+  cursor: pointer; padding: 4px 0; }
+.mark-read[hidden] { display: none; }
 .item.has-img { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; align-items: start; }
 .thumb { display: block; width: 88px; height: 88px; border-radius: 8px; overflow: hidden; background: var(--line); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -151,6 +171,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
     <nav class="views" aria-label="View">
       <button class="view" data-view="brief" aria-pressed="true">Brief</button>
       <button class="view" data-view="stores" aria-pressed="false">New in stores <span>${storeItems.length}</span></button>
+      <button class="mark-read" type="button" hidden>Mark all read</button>
     </nav>
     <nav class="filters" aria-label="Filter by category">${chips}</nav>
   </div>
@@ -186,7 +207,42 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
 (() => {
   const chips = [...document.querySelectorAll('.chip')];
   const views = [...document.querySelectorAll('.view')];
+  const markRead = document.querySelector('.mark-read');
   let cat = 'all', view = 'brief';
+
+  // "New" = not on the page at your last visit. Remembered per device; the first visit marks nothing.
+  const items = [...document.querySelectorAll('.item')];
+  let fresh = new Set();
+  try {
+    fresh = new Set(JSON.parse(sessionStorage.getItem('sb-new') || '[]')); // survives reloads within this visit
+    const prev = JSON.parse(localStorage.getItem('sb-seen') || 'null');
+    if (prev) {
+      const seen = new Set(prev);
+      items.forEach((it) => { if (!seen.has(it.dataset.id)) fresh.add(it.dataset.id); });
+    }
+    localStorage.setItem('sb-seen', JSON.stringify(items.map((it) => it.dataset.id)));
+  } catch {}
+  const save = () => { try { sessionStorage.setItem('sb-new', JSON.stringify([...fresh])); } catch {} };
+  save();
+  const badge = (el) => el.querySelector('.badge') || el.appendChild(Object.assign(document.createElement('b'), { className: 'badge' }));
+  const setBadge = (el, n) => { const b = badge(el); b.textContent = n; b.hidden = n === 0; };
+  const newIn = (pane) => [...document.getElementById(pane).querySelectorAll('.item')].filter((it) => fresh.has(it.dataset.id));
+  const paint = () => {
+    items.forEach((it) => {
+      const isNew = fresh.has(it.dataset.id);
+      it.classList.toggle('is-new', isNew);
+      const tag = it.querySelector('.new-tag');
+      if (isNew && !tag) it.querySelector('.meta').prepend(Object.assign(document.createElement('span'), { className: 'new-tag', textContent: 'New' }));
+      if (!isNew && tag) tag.remove();
+    });
+    views.forEach((v) => setBadge(v, newIn(v.dataset.view).length));
+    markRead.hidden = fresh.size === 0;
+  };
+  // Opening a story marks it read.
+  items.forEach((it) => it.addEventListener('click', (e) => {
+    if (e.target.closest('a') && fresh.delete(it.dataset.id)) { save(); paint(); apply(); }
+  }));
+  markRead.addEventListener('click', () => { fresh.clear(); save(); paint(); apply(); });
   const apply = () => {
     chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.cat === cat)));
     views.forEach((v) => v.setAttribute('aria-pressed', String(v.dataset.view === view)));
@@ -196,6 +252,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
     chips.forEach((c) => {
       const n = all.filter((it) => c.dataset.cat === 'all' || it.dataset.cat === c.dataset.cat).length;
       c.querySelector('span').textContent = n;
+      setBadge(c, all.filter((it) => (c.dataset.cat === 'all' || it.dataset.cat === c.dataset.cat) && fresh.has(it.dataset.id)).length);
     });
     let shown = 0;
     pane.querySelectorAll('.day').forEach((day) => {
@@ -219,6 +276,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
     if (chips.some((c) => c.dataset.cat === sc)) cat = sc;
     if (views.some((v) => v.dataset.view === sv)) view = sv;
   } catch {}
+  paint();
   apply();
 })();
 </script>
@@ -235,7 +293,7 @@ function renderItem(i: SiteItem): string {
           )}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.closest('.item').classList.remove('has-img');this.parentNode.remove()"></a>`
     : '';
   return `
-        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}">
+        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}" data-id="${esc(i.id)}">
           <div class="body">
           <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>${
             i.excerpt ? `\n          <p class="excerpt">${esc(i.excerpt)}</p>` : ''
@@ -255,7 +313,7 @@ function renderStoreItem(i: StoreItem): string {
           )}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.closest('.item').classList.remove('has-img');this.parentNode.remove()"></a>`
     : '';
   return `
-        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}">
+        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}" data-id="${esc(`store:${i.store}:${i.id}`)}">
           <div class="body">
           <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>
           <div class="meta">${i.price ? `<span class="price">${esc(i.price)}</span>` : ''}<span>${esc(i.store)}</span><span>${esc(
