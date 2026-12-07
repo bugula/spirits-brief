@@ -104,8 +104,8 @@ export const STORE_LISTINGS: StoreListing[] = [
   shop("Seelbach's", 'Rum', 'Other spirits', 'https://seelbachs.com/collections/rum'),
   shop("Seelbach's", 'Tequila', 'Agave', 'https://seelbachs.com/collections/tequila'),
   shop("Seelbach's", 'Brandy', 'Brandy', 'https://seelbachs.com/collections/brandy'),
-  // No mezcal collection: mezcal sits in the tequila collection.
-  { ...shop("Seelbach's", 'Mezcal', 'Agave', 'https://seelbachs.com/collections/tequila'), match: /mezcal/i },
+  // No mezcal collection; new mezcal shows up in their new-products collection.
+  { ...shop("Seelbach's", 'Mezcal', 'Agave', 'https://seelbachs.com/collections/new-products'), match: /mezcal/i },
   shop('SharedPour', 'Brandy', 'Brandy', 'https://sharedpour.com/collections/brandy'),
   shop('SharedPour', 'Mezcal', 'Agave', 'https://sharedpour.com/collections/mezcal'),
   shop('SharedPour', 'Rum', 'Other spirits', 'https://sharedpour.com/collections/rum'),
