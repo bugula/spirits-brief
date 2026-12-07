@@ -144,6 +144,14 @@ export const WEB_SOURCES: WebSource[] = [
     category: 'Brandy',
     defaultTag: 'review',
   },
+  {
+    kind: 'feed',
+    name: "Seelbach's",
+    url: 'https://seelbachs.com/blogs/news.atom',
+    category: 'Whiskey',
+    byKeywords: true,
+    defaultTag: 'news',
+  },
 ];
 
 // Used for general-interest feeds. Checked in this order; first match wins.

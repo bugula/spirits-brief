@@ -104,7 +104,8 @@ export const STORE_LISTINGS: StoreListing[] = [
   shop("Seelbach's", 'Rum', 'Other spirits', 'https://seelbachs.com/collections/rum'),
   shop("Seelbach's", 'Tequila', 'Agave', 'https://seelbachs.com/collections/tequila'),
   shop("Seelbach's", 'Brandy', 'Brandy', 'https://seelbachs.com/collections/brandy'),
-  shop("Seelbach's", 'Mezcal', 'Agave', 'https://seelbachs.com/collections/mezcal'),
+  // No mezcal collection: mezcal sits in the tequila collection.
+  { ...shop("Seelbach's", 'Mezcal', 'Agave', 'https://seelbachs.com/collections/tequila'), match: /mezcal/i },
   shop('SharedPour', 'Brandy', 'Brandy', 'https://sharedpour.com/collections/brandy'),
   shop('SharedPour', 'Mezcal', 'Agave', 'https://sharedpour.com/collections/mezcal'),
   shop('SharedPour', 'Rum', 'Other spirits', 'https://sharedpour.com/collections/rum'),
@@ -383,7 +384,8 @@ export async function checkStores(state: StoreState, notes: string[], now = Date
       console.error(`store ${key}: ${r.error}`);
       continue;
     }
-    if (r.products.length === 0) {
+    // An empty Shopify collection is real (everything sold out); an empty HTML page means the layout changed.
+    if (r.products.length === 0 && r.l.kind !== 'shopify') {
       notes.push(`${r.l.store} (${r.l.label}): no products found on the page`);
       console.error(`store ${key}: no products parsed`);
       continue;
