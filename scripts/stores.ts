@@ -50,6 +50,13 @@ const wa = (label: string): StoreListing => ({
   link: `https://whiskyagents.com/en/collections/shop?filter.p.m.custom.kategorie=${label}&sort_by=created-descending`,
   match: new RegExp(`\\b${label}\\b`, 'i'),
 });
+const shop = (store: string, label: string, category: Category, url: string): StoreListing => ({
+  store,
+  label,
+  category,
+  kind: 'shopify',
+  url,
+});
 const cellar = (label: string): StoreListing => ({
   store: 'Cellar.com',
   label,
@@ -94,6 +101,14 @@ export const STORE_LISTINGS: StoreListing[] = [
   fd('Brandy', 'Brandy'),
   fd('Calvados', 'Brandy'),
   fd('Marc', 'Brandy'),
+  shop("Seelbach's", 'Rum', 'Other spirits', 'https://seelbachs.com/collections/rum'),
+  shop("Seelbach's", 'Tequila', 'Agave', 'https://seelbachs.com/collections/tequila'),
+  shop("Seelbach's", 'Brandy', 'Brandy', 'https://seelbachs.com/collections/brandy'),
+  shop("Seelbach's", 'Mezcal', 'Agave', 'https://seelbachs.com/collections/mezcal'),
+  shop('SharedPour', 'Brandy', 'Brandy', 'https://sharedpour.com/collections/brandy'),
+  shop('SharedPour', 'Mezcal', 'Agave', 'https://sharedpour.com/collections/mezcal'),
+  shop('SharedPour', 'Rum', 'Other spirits', 'https://sharedpour.com/collections/rum'),
+  shop('SharedPour', 'Armagnac', 'Brandy', 'https://sharedpour.com/collections/armagnac'),
   {
     store: 'Palate Project',
     label: 'Sake',
