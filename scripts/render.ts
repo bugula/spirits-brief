@@ -17,6 +17,8 @@ const dayLabel = (ms: number) =>
   new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric' }).format(ms);
 const timeLabel = (ms: number) =>
   new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).format(ms);
+const shortDay = (ms: number) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' }).format(ms);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 export function renderPage(
@@ -134,6 +136,7 @@ h1 .glass { color: var(--accent); }
   min-width: 0; overflow-wrap: anywhere; }
 .item .body { min-width: 0; }
 .item.is-new { border-color: var(--accent); }
+.day.new-group h2 { color: var(--accent); }
 .new-tag { background: var(--accent); color: var(--bg); font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.05em; border-radius: 4px; padding: 1px 5px; }
 .badge { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; margin-left: 5px;
@@ -224,6 +227,25 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
   } catch {}
   const save = () => { try { sessionStorage.setItem('sb-new', JSON.stringify([...fresh])); } catch {} };
   save();
+  // Gather this visit's new items at the top of each view, so the counts match what's on top.
+  // (A story can be new to you but published days ago, e.g. from a newly added source.)
+  ['brief', 'stores'].forEach((id) => {
+    const pane = document.getElementById(id);
+    const mine = [...pane.querySelectorAll('.item')].filter((it) => fresh.has(it.dataset.id));
+    if (!mine.length) return;
+    const sec = document.createElement('section');
+    sec.className = 'day new-group';
+    sec.innerHTML = '<h2>New since your last visit</h2><ol class="items"></ol>';
+    const ol = sec.querySelector('ol');
+    mine.forEach((it) => {
+      const meta = it.querySelector('.meta'), last = meta.lastElementChild;
+      const date = Object.assign(document.createElement('span'), { textContent: it.dataset.date });
+      if (last && /[AP]M$/.test(last.textContent)) meta.insertBefore(date, last); else meta.append(date);
+      ol.append(it);
+    });
+    const first = pane.querySelector('.day');
+    pane.insertBefore(sec, first || pane.querySelector('.none'));
+  });
   const badge = (el) => el.querySelector('.badge') || el.appendChild(Object.assign(document.createElement('b'), { className: 'badge' }));
   const setBadge = (el, n) => { const b = badge(el); b.textContent = n; b.hidden = n === 0; };
   const newIn = (pane) => [...document.getElementById(pane).querySelectorAll('.item')].filter((it) => fresh.has(it.dataset.id));
@@ -293,7 +315,7 @@ function renderItem(i: SiteItem): string {
           )}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.closest('.item').classList.remove('has-img');this.parentNode.remove()"></a>`
     : '';
   return `
-        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}" data-id="${esc(i.id)}">
+        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}" data-id="${esc(i.id)}" data-date="${esc(shortDay(i.publishedAt))}">
           <div class="body">
           <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>${
             i.excerpt ? `\n          <p class="excerpt">${esc(i.excerpt)}</p>` : ''
@@ -313,7 +335,7 @@ function renderStoreItem(i: StoreItem): string {
           )}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.closest('.item').classList.remove('has-img');this.parentNode.remove()"></a>`
     : '';
   return `
-        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}" data-id="${esc(`store:${i.store}:${i.id}`)}">
+        <li class="item${i.image ? ' has-img' : ''}" data-cat="${slug(i.category)}" data-id="${esc(`store:${i.store}:${i.id}`)}" data-date="${esc(shortDay(i.foundAt))}">
           <div class="body">
           <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>
           <div class="meta">${i.price ? `<span class="price">${esc(i.price)}</span>` : ''}<span>${esc(i.store)}</span><span>${esc(
