@@ -38,7 +38,15 @@ export async function pushRedditItems(): Promise<{ pushed: boolean; count: numbe
   if (current) {
     try {
       if (JSON.stringify((JSON.parse(current) as { items: unknown }).items, null, 1) === itemsJson) {
-        return { pushed: false, count: items.length, reason: 'no new items' };
+        // Nothing new, but the site still needs its hourly check: GitHub's own schedule
+        // runs only every few hours. Ask for a run; if the token can't, the write below
+        // (updatedAt changes) triggers one instead.
+        const run = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/site.yml/dispatches`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref: BRANCH }),
+        });
+        if (run.ok) return { pushed: false, count: items.length, reason: 'no new items; site check started' };
       }
     } catch {
       // malformed file: overwrite it

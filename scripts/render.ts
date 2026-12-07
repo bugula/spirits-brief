@@ -168,7 +168,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
   <header>
     <h1><span class="glass">◆</span> Spirits Brief</h1>
     <p class="sub">Releases, news and reviews from the places worth following.</p>
-    <p class="updated">Updated ${esc(dayLabel(opts.now))}, ${esc(timeLabel(opts.now))} ET</p>
+    <p class="updated">Last checked ${esc(dayLabel(opts.now))}, ${esc(timeLabel(opts.now))} ET</p>
   </header>
   <div class="bar">
     <nav class="views" aria-label="View">
