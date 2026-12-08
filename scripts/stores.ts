@@ -4,7 +4,7 @@
 import { categoryFor, type Category } from '../src/server/sources.ts';
 import { decodeEntities } from '../src/server/web.ts';
 
-type Kind = 'woo-html' | 'woo-api' | 'finedrams' | 'bigcommerce' | 'prestashop' | 'shopify';
+type Kind = 'woo-html' | 'woo-api' | 'finedrams' | 'bigcommerce' | 'prestashop' | 'shopify' | 'bottlerepublic' | 'cityhive';
 
 export type StoreListing = {
   store: string;
@@ -18,6 +18,8 @@ export type StoreListing = {
   link?: string;
   /** Keep only products whose name (Shopify: also type/tags) matches. */
   match?: RegExp;
+  /** Drop products whose name (Shopify: also type/tags; City Hive: also subtype) matches. */
+  exclude?: RegExp;
   /** Extra pages for listings that can't sort newest first: url with {page}, pages 2..N. */
   morePages?: { url: string; to: number };
   /** Shopify price currency symbol (its product feed has none); default $. */
@@ -63,6 +65,23 @@ const cellar = (label: string): StoreListing => ({
   category: 'Brandy',
   kind: 'shopify',
   url: `https://cellar.com/collections/spirits-${label.toLowerCase()}`,
+});
+const br = (label: string, category: Category, c: string): StoreListing => ({
+  store: 'Bottle Republic',
+  label,
+  category,
+  kind: 'bottlerepublic',
+  url: `https://www.bottlerepublic.com/search?d=spirits&c=${c}`,
+});
+// Gary's groups are loose (its brandy group holds liqueurs, its rum group canned cocktails).
+const garys = (label: string, category: Category, group: string, match: RegExp, exclude?: RegExp): StoreListing => ({
+  store: "Gary's Wine",
+  label,
+  category,
+  kind: 'cityhive',
+  url: `https://garyswine.com/shop/product-groups/${group}`,
+  match,
+  ...(exclude ? { exclude } : {}),
 });
 const ott = (label: string, path: string): StoreListing => ({
   store: 'Old Town Tequila',
@@ -131,9 +150,21 @@ export const STORE_LISTINGS: StoreListing[] = [
   cellar('Cognac'),
   ott('Agave spirits', 'agave-spirits'),
   ott('Mezcal', 'mezcal'),
+  br('Mezcal', 'Agave', 'mezcal'),
+  br('Brandy & Cognac', 'Brandy', 'brandy'),
+  br('Rum', 'Other spirits', 'rum'),
+  garys('Sake', 'Sake & Shochu', 'sake', /./),
+  garys('Rum', 'Other spirits', 'rum', /./, /\brtd\b|cocktail|\bcans?\b|vodka|cream|liq?ueu?r|chata/i),
+  garys('Brandy', 'Brandy', 'brandy', /brandy|cognac|armagnac|calvados|pisco|grappa|eau[- ]de[- ]vie|\bmarc\b|applejack|kirsch|slivovitz|rakia|p[aá]linka|\bvsop?\b|\bxo\b|r[eé]my|martell|hennessy|courvoisier/i,
+    /liq?ueu?r|peach|apricot|blackberry|flavou?red|truffles?/i),
+  shop('Del Mesa Liquor', 'Mezcal', 'Agave', 'https://www.delmesaliquor.com/collections/mezcal'),
+  shop('Del Mesa Liquor', 'Rum', 'Other spirits', 'https://www.delmesaliquor.com/collections/rum'),
+  shop('Del Mesa Liquor', 'Brandy', 'Brandy', 'https://www.delmesaliquor.com/collections/brandy'),
+  shop('Del Mesa Liquor', 'Cognac', 'Brandy', 'https://www.delmesaliquor.com/collections/cognac'),
+  shop('Klocke Estate', 'Brandy', 'Brandy', 'https://www.klocke-estate.com/collections/brandy'),
 ];
 
-export type Product = { id: string; name: string; url: string; image?: string; price?: string };
+export type Product = { id: string; name: string; url: string; image?: string; price?: string; size?: string };
 
 export type StoreItem = Product & {
   store: string;
@@ -310,7 +341,8 @@ async function readShopify(l: StoreListing): Promise<Product[]> {
   {
     for (const p of await shopifyProducts(l.url)) {
       const tags = Array.isArray(p.tags) ? p.tags.join(' ') : (p.tags ?? '');
-      if (l.match && !l.match.test(`${p.title} ${p.product_type ?? ''} ${tags}`)) continue;
+      const desc = `${p.title} ${p.product_type ?? ''} ${tags}`;
+      if ((l.match && !l.match.test(desc)) || l.exclude?.test(desc)) continue;
       const v = p.variants?.[0];
       const img = p.images?.[0]?.src;
       out.push({
@@ -323,6 +355,73 @@ async function readShopify(l: StoreListing): Promise<Product[]> {
     }
   }
   return out;
+}
+
+// Bottle Republic's site is an app over this API; "active-date" is its New Arrivals order.
+async function readBottleRepublic(l: StoreListing): Promise<Product[]> {
+  const c = new URL(l.url).searchParams.get('c');
+  const res = await fetch('https://bottlerepublic-api-316c1851ed6e.herokuapp.com/app/product/list', {
+    method: 'POST',
+    headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ search: '', orderBy: 'active-date', orderDirection: 'DESC', store: 'somerset', orderType: 'shipping',
+      page: 0, limit: 60, department: 'spirits', category: c }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const list = (await res.json()) as { cid: string; name: string; price?: number; size?: string; images?: { small?: string } }[];
+  if (!Array.isArray(list)) throw new Error('unexpected response');
+  return list.map((p) => ({
+    id: p.cid,
+    name: p.name,
+    url: `https://www.bottlerepublic.com/product/${p.cid}`,
+    ...(p.images?.small ? { image: p.images.small } : {}),
+    ...(p.price ? { price: `${p.price.toFixed(2)}` } : {}),
+    ...(p.size ? { size: p.size } : {}),
+  }));
+}
+
+// City Hive stores (Gary's Wine) put each page's products in the HTML as encoded JSON, 18 at a time.
+type CityHiveProduct = {
+  id: string;
+  name: string;
+  size?: { measure?: string; quantity?: string };
+  additional_properties?: { subtype?: string };
+  images?: { primary?: { medium?: string } };
+  merchants?: { product_options?: { price?: number; product_url?: string }[] }[];
+};
+async function readCityHive(l: StoreListing): Promise<Product[]> {
+  const out = new Map<string, Product>();
+  for (let skip = 0; skip < 18 * 20; skip += 18) {
+    const html = await get(skip ? `${l.url}?skip=${skip}` : l.url);
+    const at = html.indexOf('decodeURIComponent("', html.indexOf('ch-elements.search-results'));
+    if (at < 0) {
+      if (skip === 0) throw new Error('no product data on the page');
+      break;
+    }
+    const start = at + 'decodeURIComponent("'.length;
+    const data = JSON.parse(decodeURIComponent(html.slice(start, html.indexOf('"', start)))) as { products?: CityHiveProduct[] };
+    const list = data.products ?? [];
+    if (!list.length || list.every((p) => out.has(p.id))) break;
+    for (const p of list) {
+      const desc = `${p.name} ${p.additional_properties?.subtype ?? ''}`;
+      if ((l.match && !l.match.test(p.name)) || l.exclude?.test(desc)) {
+        out.set(p.id, { id: p.id, name: '', url: '' }); // remembered, never shown
+        continue;
+      }
+      const o = p.merchants?.[0]?.product_options?.[0];
+      const size = p.size?.quantity ? `${p.size.quantity} ${p.size.measure ?? ''}`.trim() : undefined;
+      out.set(p.id, {
+        id: p.id,
+        name: p.name,
+        url: o?.product_url?.split('?')[0] ?? l.url,
+        ...(p.images?.primary?.medium ? { image: p.images.primary.medium } : {}),
+        ...(o?.price ? { price: `${o.price.toFixed(2)}` } : {}),
+        ...(size ? { size } : {}),
+      });
+    }
+    if (list.length < 18) break;
+  }
+  return [...out.values()];
 }
 
 export async function readListing(l: StoreListing): Promise<Product[]> {
@@ -345,7 +444,20 @@ export async function readListing(l: StoreListing): Promise<Product[]> {
       return parsePrestaShop(await get(l.url), l.url);
     case 'shopify':
       return readShopify(l);
+    case 'bottlerepublic':
+      return readBottleRepublic(l);
+    case 'cityhive':
+      return readCityHive(l);
   }
+}
+
+/** Never reported, at any store (the user doesn't want these brands). */
+const BLOCKED_BRANDS = /\bbacardi\b|\bsailor\s+jerry\b|\bcaptain\s+morgan\b/i;
+/** Canned drinks and multipacks. */
+const CANS = /\bcans?\b|\b\d+\s?-?\s?pk\b|\b\d+\s?-?\s?pack\b/i;
+export function isUnwanted(p: Product): boolean {
+  const s = `${p.name} ${p.size ?? ''}`;
+  return !p.name || isMiniature(s) || BLOCKED_BRANDS.test(s) || CANS.test(s);
 }
 
 /** Miniatures and samples: 10 cl / 100 ml and under. */
@@ -398,7 +510,7 @@ export async function checkStores(state: StoreState, notes: string[], now = Date
     const known = seen[key];
     const fresh = known ? r.products.filter((p) => !known.includes(p.id)) : [];
     for (const p of fresh) {
-      if (isMiniature(p.name)) continue;
+      if (isUnwanted(p)) continue;
       const category = r.l.category === 'keywords' ? (categoryFor(p.name, true) ?? 'Other spirits') : r.l.category;
       // Same product in two listings of one store (e.g. Authentic Spirits) is reported once.
       if (items.some((i) => i.store === r.l.store && i.id === p.id)) continue;
@@ -408,5 +520,5 @@ export async function checkStores(state: StoreState, notes: string[], now = Date
     console.log(`store ${key}: ${r.products.length} on page, ${known ? `${fresh.length} new` : 'first check, recorded'}`);
   }
   const cutoff = now - 90 * 86400_000;
-  return { seen, items: items.filter((i) => i.foundAt >= cutoff).sort((a, b) => b.foundAt - a.foundAt) };
+  return { seen, items: items.filter((i) => i.foundAt >= cutoff && !BLOCKED_BRANDS.test(i.name)).sort((a, b) => b.foundAt - a.foundAt) };
 }
