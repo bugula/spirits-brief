@@ -455,7 +455,8 @@ export async function readListing(l: StoreListing): Promise<Product[]> {
 }
 
 /** Never reported, at any store (the user doesn't want these brands). */
-const BLOCKED_BRANDS = /\bbacardi\b|\bsailor\s+jerry\b|\bcaptain\s+morgan\b/i;
+const BLOCKED_BRANDS =
+  /\bbacardi\b|\bsailor\s+jerry\b|\bcaptain\s+morgan\b|\bmalibu\b|\bpaul\s+masson\b|\bhennessy\b/i;
 /** Canned drinks and multipacks. */
 const CANS = /\bcans?\b|\b\d+\s?-?\s?pk\b|\b\d+\s?-?\s?pack\b/i;
 export function isUnwanted(p: Product): boolean {
