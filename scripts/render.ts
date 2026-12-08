@@ -150,7 +150,7 @@ h1 .glass { color: var(--accent); }
 .mark-read { margin-left: auto; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.85rem;
   cursor: pointer; padding: 4px 0; }
 .mark-read[hidden] { display: none; }
-.save { margin: -6px -6px -6px auto; padding: 6px; border: 0; background: none; color: var(--muted); cursor: pointer;
+.save { margin: -6px -4px -6px -6px; padding: 6px; border: 0; background: none; color: var(--muted); cursor: pointer;
   display: inline-flex; border-radius: 6px; }
 .save:hover { color: var(--accent); }
 .save svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
@@ -275,7 +275,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
       const isNew = fresh.has(it.dataset.id);
       it.classList.toggle('is-new', isNew);
       const tag = it.querySelector('.new-tag');
-      if (isNew && !tag) it.querySelector('.meta').prepend(Object.assign(document.createElement('span'), { className: 'new-tag', textContent: 'New' }));
+      if (isNew && !tag) { const meta = it.querySelector('.meta'); meta.insertBefore(Object.assign(document.createElement('span'), { className: 'new-tag', textContent: 'New' }), meta.querySelector('.save')?.nextSibling ?? meta.firstChild); }
       if (!isNew && tag) tag.remove();
     });
     views.forEach((v) => setBadge(v, v.dataset.view === 'saved' ? 0 : newIn(v.dataset.view).length));
@@ -295,7 +295,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
   try { saved = JSON.parse(localStorage.getItem('sb-saved') || '[]'); } catch {}
   const storeSaved = () => { try { localStorage.setItem('sb-saved', JSON.stringify(saved)); } catch {} };
   const isSaved = (id) => saved.some((s) => s.id === id);
-  const addSaveBtn = (it) => it.querySelector('.meta').append(Object.assign(document.createElement('button'), {
+  const addSaveBtn = (it) => it.querySelector('.meta').prepend(Object.assign(document.createElement('button'), {
     className: 'save', type: 'button',
     innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
   }));
