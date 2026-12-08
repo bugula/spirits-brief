@@ -162,6 +162,9 @@ export const STORE_LISTINGS: StoreListing[] = [
   shop('Del Mesa Liquor', 'Brandy', 'Brandy', 'https://www.delmesaliquor.com/collections/brandy'),
   shop('Del Mesa Liquor', 'Cognac', 'Brandy', 'https://www.delmesaliquor.com/collections/cognac'),
   shop('Klocke Estate', 'Brandy', 'Brandy', 'https://www.klocke-estate.com/collections/brandy'),
+  shop('Hi Proof', 'Mezcal', 'Agave', 'https://www.hiproof.com/collections/mezcal'),
+  shop('Hi Proof', 'Cognac/Armagnac/Brandy', 'Brandy', 'https://www.hiproof.com/collections/cognac-armagnac-brandy'),
+  shop('Hi Proof', 'Sake', 'Sake & Shochu', 'https://www.hiproof.com/collections/sake-all'),
 ];
 
 export type Product = { id: string; name: string; url: string; image?: string; price?: string; size?: string };
