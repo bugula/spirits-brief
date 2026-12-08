@@ -110,7 +110,9 @@ h1 .glass { color: var(--accent); }
 .views { display: flex; align-items: center; gap: 18px; padding-top: 10px; }
 .view { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 4px 0; cursor: pointer;
   border-bottom: 2px solid transparent; }
-.view span { font-weight: 400; font-size: 0.8rem; }
+.view { white-space: nowrap; }
+.view .n { font-weight: 400; font-size: 0.8rem; }
+.sm { display: none; }
 .view[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .price { color: var(--ink); font-weight: 600; }
 .filters { padding: 10px 0 12px; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -118,6 +120,8 @@ h1 .glass { color: var(--accent); }
   .wrap { padding: 0 12px 48px; }
   h1 { font-size: 1.8rem; }
   .views { gap: 14px; }
+  .lg { display: none; } .sm { display: inline; }
+  .mark-read { white-space: nowrap; }
   .filters { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 8px 12px 10px; }
   .filters::-webkit-scrollbar { display: none; }
   .chip { padding: 5px 10px; font-size: 0.85rem; }
@@ -146,6 +150,13 @@ h1 .glass { color: var(--accent); }
 .mark-read { margin-left: auto; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.85rem;
   cursor: pointer; padding: 4px 0; }
 .mark-read[hidden] { display: none; }
+.save { margin: -6px -6px -6px auto; padding: 6px; border: 0; background: none; color: var(--muted); cursor: pointer;
+  display: inline-flex; border-radius: 6px; }
+.save:hover { color: var(--accent); }
+.save svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.save[aria-pressed="true"] { color: var(--accent); }
+.save[aria-pressed="true"] svg { fill: currentColor; }
+#saved .day { margin-top: 16px; }
 .item.has-img { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; align-items: start; }
 .thumb { display: block; width: 88px; height: 88px; border-radius: 8px; overflow: hidden; background: var(--line); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -173,8 +184,9 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
   <div class="bar">
     <nav class="views" aria-label="View">
       <button class="view" data-view="brief" aria-pressed="true">Brief</button>
-      <button class="view" data-view="stores" aria-pressed="false">New in stores <span>${storeItems.length}</span></button>
-      <button class="mark-read" type="button" hidden>Mark all read</button>
+      <button class="view" data-view="stores" aria-pressed="false"><span class="lg">New in stores</span><span class="sm">Stores</span> <span class="n">${storeItems.length}</span></button>
+      <button class="view" data-view="saved" aria-pressed="false">Saved <span class="n">0</span></button>
+      <button class="mark-read" type="button" hidden>Mark <span class="lg">all </span>read</button>
     </nav>
     <nav class="filters" aria-label="Filter by category">${chips}</nav>
   </div>
@@ -191,6 +203,12 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
         ? `<div class="notes">${opts.storeNotes.map((n) => `Couldn't check ${esc(n)}`).join('<br>')}</div>`
         : ''
     }
+  </main>
+  <main id="saved" class="view-pane hidden">
+    <p class="sub">Stories and listings you saved, kept in this browser on this device. They stay here after they drop off the brief.</p>
+    <section class="day"><ol class="items"></ol></section>
+    <p class="empty saved-empty">Nothing saved yet. Tap the bookmark on any story or listing to keep it here.</p>
+    <p class="empty hidden none">Nothing saved in this category.</p>
   </main>
   ${
     opts.notes.length || !opts.redditConnected
@@ -227,6 +245,14 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
   } catch {}
   const save = () => { try { sessionStorage.setItem('sb-new', JSON.stringify([...fresh])); } catch {} };
   save();
+  // Show the date on an item taken out of its day section (before the time, if it has one).
+  const withDate = (it) => {
+    if (it.dataset.dated) return;
+    it.dataset.dated = '1';
+    const meta = it.querySelector('.meta'), last = meta.lastElementChild;
+    const date = Object.assign(document.createElement('span'), { textContent: it.dataset.date });
+    if (last && /[AP]M$/.test(last.textContent)) meta.insertBefore(date, last); else meta.append(date);
+  };
   // Gather this visit's new items at the top of each view, so the counts match what's on top.
   // (A story can be new to you but published days ago, e.g. from a newly added source.)
   ['brief', 'stores'].forEach((id) => {
@@ -237,12 +263,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
     sec.className = 'day new-group';
     sec.innerHTML = '<h2>New since your last visit</h2><ol class="items"></ol>';
     const ol = sec.querySelector('ol');
-    mine.forEach((it) => {
-      const meta = it.querySelector('.meta'), last = meta.lastElementChild;
-      const date = Object.assign(document.createElement('span'), { textContent: it.dataset.date });
-      if (last && /[AP]M$/.test(last.textContent)) meta.insertBefore(date, last); else meta.append(date);
-      ol.append(it);
-    });
+    mine.forEach((it) => { withDate(it); ol.append(it); });
     const first = pane.querySelector('.day');
     pane.insertBefore(sec, first || pane.querySelector('.none'));
   });
@@ -257,7 +278,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
       if (isNew && !tag) it.querySelector('.meta').prepend(Object.assign(document.createElement('span'), { className: 'new-tag', textContent: 'New' }));
       if (!isNew && tag) tag.remove();
     });
-    views.forEach((v) => setBadge(v, newIn(v.dataset.view).length));
+    views.forEach((v) => setBadge(v, v.dataset.view === 'saved' ? 0 : newIn(v.dataset.view).length));
     markRead.hidden = fresh.size === 0;
   };
   // Opening a story marks it read.
@@ -265,6 +286,48 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
     if (e.target.closest('a') && fresh.delete(it.dataset.id)) { save(); paint(); apply(); }
   }));
   markRead.addEventListener('click', () => { fresh.clear(); save(); paint(); apply(); });
+
+  // Saved: a copy of each saved item is kept in this browser, so it stays after it drops off the page.
+  const savedPane = document.getElementById('saved');
+  const savedList = savedPane.querySelector('ol');
+  const savedTab = views.find((v) => v.dataset.view === 'saved');
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem('sb-saved') || '[]'); } catch {}
+  const storeSaved = () => { try { localStorage.setItem('sb-saved', JSON.stringify(saved)); } catch {} };
+  const isSaved = (id) => saved.some((s) => s.id === id);
+  const addSaveBtn = (it) => it.querySelector('.meta').append(Object.assign(document.createElement('button'), {
+    className: 'save', type: 'button',
+    innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
+  }));
+  const snapshot = (it) => {
+    const c = it.cloneNode(true);
+    c.classList.remove('is-new', 'hidden');
+    c.querySelectorAll('.new-tag, .save').forEach((e) => e.remove());
+    withDate(c);
+    return c.outerHTML;
+  };
+  const renderSaved = () => {
+    savedList.innerHTML = saved.map((s) => s.html).join('');
+    savedList.querySelectorAll('.item').forEach(addSaveBtn);
+    savedPane.querySelector('.saved-empty').classList.toggle('hidden', saved.length > 0);
+    savedTab.querySelector('.n').textContent = saved.length;
+    document.querySelectorAll('.save').forEach((b) => {
+      const on = isSaved(b.closest('.item').dataset.id);
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? 'Remove from saved' : 'Save for later');
+      b.title = on ? 'Saved (tap to remove)' : 'Save for later';
+    });
+  };
+  items.forEach(addSaveBtn);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.save');
+    if (!b) return;
+    const it = b.closest('.item'), id = it.dataset.id;
+    if (isSaved(id)) saved = saved.filter((s) => s.id !== id);
+    else saved.unshift({ id, html: snapshot(it), savedAt: Date.now() });
+    storeSaved(); renderSaved(); apply();
+  });
+  renderSaved();
   const apply = () => {
     chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.cat === cat)));
     views.forEach((v) => v.setAttribute('aria-pressed', String(v.dataset.view === view)));
@@ -274,7 +337,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
     chips.forEach((c) => {
       const n = all.filter((it) => c.dataset.cat === 'all' || it.dataset.cat === c.dataset.cat).length;
       c.querySelector('span').textContent = n;
-      setBadge(c, all.filter((it) => (c.dataset.cat === 'all' || it.dataset.cat === c.dataset.cat) && fresh.has(it.dataset.id)).length);
+      setBadge(c, view === 'saved' ? 0 : all.filter((it) => (c.dataset.cat === 'all' || it.dataset.cat === c.dataset.cat) && fresh.has(it.dataset.id)).length);
     });
     let shown = 0;
     pane.querySelectorAll('.day').forEach((day) => {
@@ -288,7 +351,7 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
       shown += n;
     });
     const none = pane.querySelector('.none');
-    if (none) none.classList.toggle('hidden', shown > 0 || !pane.querySelector('.day'));
+    if (none) none.classList.toggle('hidden', shown > 0 || !pane.querySelector('.day .item'));
     try { localStorage.setItem('sb-cat', cat); localStorage.setItem('sb-view', view); } catch {}
   };
   chips.forEach((c) => c.addEventListener('click', () => { cat = c.dataset.cat; apply(); }));

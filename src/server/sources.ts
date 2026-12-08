@@ -13,6 +13,7 @@ export const SUBREDDITS: { name: string; category: Category; limit: number }[] =
   { name: 'mezcal', category: 'Agave', limit: 50 },
   { name: 'sake', category: 'Sake & Shochu', limit: 50 },
   { name: 'shochu', category: 'Sake & Shochu', limit: 50 },
+  { name: 'rum', category: 'Other spirits', limit: 100 },
 ];
 
 export type WebSource =
@@ -135,6 +136,14 @@ export const WEB_SOURCES: WebSource[] = [
     url: 'https://www.whiskyfun.com/whatsnew.xml',
     category: 'Whiskey',
     byKeywords: true,
+    defaultTag: 'review',
+  },
+  {
+    kind: 'feed',
+    name: 'WhiskyNotes',
+    url: 'https://www.whiskynotes.be/feed/',
+    category: 'Whiskey',
+    byKeywords: true, // also reviews cognac, armagnac, rum
     defaultTag: 'review',
   },
   {
