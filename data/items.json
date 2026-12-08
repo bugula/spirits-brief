@@ -1,5 +1,52 @@
 [
  {
+  "id": "https://breakingbourbon.com/article/best-rye-whiskeys-of-2026",
+  "url": "https://breakingbourbon.com/article/best-rye-whiskeys-of-2026",
+  "title": "Best Rye Whiskeys of 2026",
+  "source": "Breaking Bourbon",
+  "category": "Whiskey",
+  "tag": "news",
+  "publishedAt": 1796749200000,
+  "excerpt": "It was a banner year for rye, making it that much harder to narrow the field to just five.",
+  "dateOnly": true,
+  "image": "https://cdn.prod.website-files.com/5ace2bae31f6d3c07d267cb9/6b18182be957e138524f89bf_Best-Rye-Page-2026-01.jpg"
+ },
+ {
+  "id": "https://breakingbourbon.com/review/blade-and-bow-12-year-old-solera-reserve",
+  "url": "https://breakingbourbon.com/review/blade-and-bow-12-year-old-solera-reserve",
+  "title": "Blade and Bow 12-Year-Old Solera Reserve Review",
+  "source": "Breaking Bourbon",
+  "category": "Whiskey",
+  "tag": "review",
+  "publishedAt": 1796744810879,
+  "excerpt": "Utilizing a multi-vat solera finishing and blending process, Blade and Bow 12-Year-Old Solera Reserve delivers a sip that is hard to dislike. Review and tasting notes for Blade and Bow 12-Year-Old Solera Reserve.",
+  "dateOnly": true,
+  "image": "https://cdn.prod.website-files.com/5ace2bae31f6d3c07d267cb9/6a7f1db08a142862d6df2f9d_blade-and-bow-12-year-old-solera-reserve-01.jpg"
+ },
+ {
+  "id": "https://breakingbourbon.com/review/blade-and-bow-30-year-old-cask-strength-kentucky-straight-bourbon",
+  "url": "https://breakingbourbon.com/review/blade-and-bow-30-year-old-cask-strength-kentucky-straight-bourbon",
+  "title": "Blade and Bow 30-Year-Old Cask Strength Kentucky Straight Bourbon Review",
+  "source": "Breaking Bourbon",
+  "category": "Whiskey",
+  "tag": "review",
+  "publishedAt": 1796744810879,
+  "excerpt": "Leaning into its ultra- high age and proof, Blade and Bow 30-Year-Old Cask Strength Kentucky Straight Bourbon is an extraordinary and incredibly memorable whiskey. Review and tasting notes for Blade and Bow 30-Year-Old Cask Strength Kentucky Straight Bourbon .",
+  "dateOnly": true,
+  "image": "https://cdn.prod.website-files.com/5ace2bae31f6d3c07d267cb9/6b1814daa48e1e5a33791055_blade-and-bow-30-year-bourbon-01.jpg"
+ },
+ {
+  "id": "https://thebourbonculture.com/whiskey-news/abraham-bowman-special-release-28-sherry-finished-whiskey/",
+  "url": "https://thebourbonculture.com/whiskey-news/abraham-bowman-special-release-28-sherry-finished-whiskey/",
+  "title": "Abraham Bowman Special Release #28: Sherry Finished Whiskey, 118 Proof, $79.99",
+  "source": "Bourbon Culture",
+  "category": "Whiskey",
+  "tag": "release",
+  "publishedAt": 1796742132000,
+  "excerpt": "A. Smith Bowman Distillery has announced Special Release #28: Sherry Finished Whiskey, a blend of 12, 13 and 14 year old whiskeys finished two more years in a 20 year old Palo Cortado sherry cask, bottled at 118 proof for $79.99.",
+  "image": "https://thebourbonculture.com/wp-content/uploads/2026/12/abraham-bowman-special-release-28-sherry-finished-whiskey.png"
+ },
+ {
   "id": "https://www.whiskyfun.com/2026/The-American-whiskies-are-back-on-WF.html",
   "url": "https://www.whiskyfun.com/2026/The-American-whiskies-are-back-on-WF.html",
   "title": "The American whiskies are back on WF",
@@ -115,6 +162,18 @@
   "author": "cmchance",
   "excerpt": "**Bourbz Review #261: Heaven Hill BiB Double Mash Bourbon** **MASH BILL:** Blend of two mash bills: * 78% corn, 10% rye, 12% malt (HH traditional bourbon mash bill) * 68% corn, 20% wheat, 12% malt (HH wheated bourbon mash bill) **AGE:** 9yr **PROOF:** 100 **COST:** $45 for 750mL bottle (South Carolina) For the first time since starting operation in 1935, Heaven Hill is launching a national advertising campaign called “[Distilling What Matters](https://heavenhill.com/news-and-notes/heaven-hill-bourbon-campaign/),” and one of the leaders of that campaign will be the new Heaven Hill Bottled-in-Bo",
   "image": "https://preview.redd.it/81zj2dyy576i1.jpeg?width=140&height=140&auto=webp&s=4df72694b5564e14d442590512d55cb0d678cd16"
+ },
+ {
+  "id": "https://breakingbourbon.com/review/blade-and-bow-22-year",
+  "url": "https://breakingbourbon.com/review/blade-and-bow-22-year",
+  "title": "Blade and Bow 22 Year Review",
+  "source": "Breaking Bourbon",
+  "category": "Whiskey",
+  "tag": "review",
+  "publishedAt": 1796674419232,
+  "excerpt": "Review and tasting notes for Blade and Bow 22 Year.",
+  "dateOnly": true,
+  "image": "https://cdn.prod.website-files.com/5ace2bae31f6d3c07d267cb9/5aecd40df65cc8df31eb7a62_Blade-and-Bow-22-Year-01a.jpg"
  },
  {
   "id": "https://seelbachs.com/blogs/news/gift-full-ryde-in-a-custom-pelican-case",
