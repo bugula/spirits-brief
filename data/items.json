@@ -1,5 +1,17 @@
 [
  {
+  "id": "https://breakingbourbon.com/article/best-finished-whiskeys-of-2026",
+  "url": "https://breakingbourbon.com/article/best-finished-whiskeys-of-2026",
+  "title": "Best Finished Whiskeys of 2026",
+  "source": "Breaking Bourbon",
+  "category": "Whiskey",
+  "tag": "news",
+  "publishedAt": 1796835600000,
+  "excerpt": "There’s no slowing the popularity of finished whiskeys. As producers continue pushing the boundaries of barrel finishing and raising the bar across the category, naming just five best finished whiskeys of the year is no small task.",
+  "dateOnly": true,
+  "image": "https://cdn.prod.website-files.com/5ace2bae31f6d3c07d267cb9/6b196254847df146c9dda64e_Best-Finished-Whiskey-Page-2026-01a.jpg"
+ },
+ {
   "id": "https://thebourbonculture.com/whiskey-news/bookers-roundtable-batch/",
   "url": "https://thebourbonculture.com/whiskey-news/bookers-roundtable-batch/",
   "title": "Booker's Roundtable Batch: 124 Proof, 7 Years 4 Months, $99.99",
@@ -488,6 +500,30 @@
   "excerpt": "The best, most exciting, and memorable American whiskeys of 2026.",
   "dateOnly": true,
   "image": "https://cdn.prod.website-files.com/5ace2bae31f6d3c07d267cb9/6b16d5de4d2c8f95d8aa924b_Best-American-Whiskey-Page-2026-01.jpg"
+ },
+ {
+  "id": "https://breakingbourbon.com/bourbon-whiskey-press-releases/a-smith-bowman-distillery-experiments-with-20-year-old-sherry-cask-for-special-release-28",
+  "url": "https://breakingbourbon.com/bourbon-whiskey-press-releases/a-smith-bowman-distillery-experiments-with-20-year-old-sherry-cask-for-special-release-28",
+  "title": "A. Smith Bowman Distillery Experiments With 20-Year-Old Sherry Cask for Special Release #28",
+  "source": "Breaking Bourbon",
+  "category": "Whiskey",
+  "tag": "release",
+  "publishedAt": 1796662800000,
+  "excerpt": "The latest Abraham Bowman whiskey combines bourbons aged 12 to 14 years with an additional two years of Palo Cortado sherry cask finishing.",
+  "dateOnly": true,
+  "image": "https://cdn.prod.website-files.com/5ace2bae31f6d3c07d267cb9/6b18358d798b7dc2b8a399cf_Special%20Release%2028.jpg"
+ },
+ {
+  "id": "https://breakingbourbon.com/bourbon-whiskey-press-releases/louisiana-senator-bourbon-honors-louisianas-first-woman-u-s-senator",
+  "url": "https://breakingbourbon.com/bourbon-whiskey-press-releases/louisiana-senator-bourbon-honors-louisianas-first-woman-u-s-senator",
+  "title": "Louisiana Senator Bourbon Honors Louisiana’s First Woman U.S. Senator",
+  "source": "Breaking Bourbon",
+  "category": "Whiskey",
+  "tag": "release",
+  "publishedAt": 1796662800000,
+  "excerpt": "The second release in a one-of-a-kind family vertical arrives with the brand's first online store.",
+  "dateOnly": true,
+  "image": "https://cdn.prod.website-files.com/5ace2bae31f6d3c07d267cb9/6b183459ca49a6c70281d502_Rose%20McConnell%20Long%20Release.jpg"
  },
  {
   "id": "https://breakingbourbon.com/review/westland-garryana-11th-edition-american-single-malt",
