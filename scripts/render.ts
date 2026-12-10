@@ -1,7 +1,12 @@
 // Renders the Spirits Brief page as one self-contained HTML file.
 import { CATEGORIES, SUBREDDITS, WEB_SOURCES } from '../src/server/sources.ts';
 import type { SiteItem } from './build-site.ts';
+import { readFileSync } from 'node:fs';
 import { STORE_LISTINGS, type StoreItem } from './stores.ts';
+import { SYNC_CONFIG } from './sync-config.ts';
+
+// The page's browser script; "</" is escaped so it can't close the inline <script> early.
+const CLIENT_JS = readFileSync(new URL('./client.js', import.meta.url), 'utf8').replace(/<\//g, '<\\/');
 
 const TZ = 'America/New_York';
 const SHOW_DAYS = 30;
@@ -171,6 +176,21 @@ h1 .glass { color: var(--accent); }
 .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 .hidden { display: none !important; }
 .notes { margin-top: 24px; padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); font-size: 0.85rem; }
+.sync-btn { border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; padding: 0 0 0 8px; }
+.sync-dlg { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink);
+  max-width: min(440px, calc(100vw - 24px)); padding: 18px 20px; }
+.sync-dlg::backdrop { background: rgb(0 0 0 / 0.45); }
+.sync-dlg h3 { margin: 0 0 8px; font: 600 1.15rem/1.3 "Iowan Old Style", "Palatino Linotype", Georgia, serif; }
+.sync-dlg p { color: var(--muted); font-size: 0.9rem; margin: 8px 0; }
+.sync-dlg input { flex: 1; min-width: 0; font: inherit; font-size: 0.85rem; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.sync-dlg button { font: inherit; font-size: 0.9rem; cursor: pointer; border-radius: 8px; padding: 7px 12px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.sync-dlg button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.sync-dlg button.quiet { border: 0; background: none; color: var(--accent); padding: 6px 0; }
+.sync-dlg .close { display: block; margin-left: auto; }
+.sync-join, .sync-row { display: flex; gap: 8px; margin: 8px 0; }
+.sync-status:empty { display: none; }
 footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--line); padding-top: 16px; }
 </style>
 </head>
@@ -179,7 +199,8 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
   <header>
     <h1><span class="glass">◆</span> Spirits Brief</h1>
     <p class="sub">Releases, news and reviews from the places worth following.</p>
-    <p class="updated">Last checked ${esc(dayLabel(opts.now))}, ${esc(timeLabel(opts.now))} ET</p>
+    <p class="updated">Last checked ${esc(dayLabel(opts.now))}, ${esc(timeLabel(opts.now))} ET
+      <button class="sync-btn" type="button" hidden>Sync</button></p>
   </header>
   <div class="bar">
     <nav class="views" aria-label="View">
@@ -223,148 +244,26 @@ footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; border-top: 
     Stores watched: ${esc(storeNames.join(', '))}.<br>
     Updated hourly. Showing the last ${SHOW_DAYS} days.
   </footer>
+  <dialog class="sync-dlg" aria-labelledby="sync-title">
+    <h3 id="sync-title">Sync across devices</h3>
+    <div class="sync-off">
+      <p>Share what you've read and saved between your browsers, so marking something read on one clears it on the others.</p>
+      <button type="button" class="primary" data-act="new">Turn on sync</button>
+      <p>Already on for another device? Paste its sync link or code:</p>
+      <form class="sync-join"><input name="code" placeholder="Sync link or code" autocomplete="off" aria-label="Sync link or code"><button type="submit">Join</button></form>
+    </div>
+    <div class="sync-on" hidden>
+      <p>Open this link once on each of your other devices. It holds your private sync code: anyone with it could see and change your read and saved items, and nothing else.</p>
+      <div class="sync-row"><input class="sync-link" readonly aria-label="Sync link"><button type="button" data-act="copy">Copy link</button></div>
+      <button type="button" class="quiet" data-act="off">Turn off on this device</button>
+    </div>
+    <p class="sync-status"></p>
+    <button type="button" class="quiet close" data-act="close">Close</button>
+  </dialog>
 </div>
 <script>
-(() => {
-  const chips = [...document.querySelectorAll('.chip')];
-  const views = [...document.querySelectorAll('.view')];
-  const markRead = document.querySelector('.mark-read');
-  let cat = 'all', view = 'brief';
-
-  // "New" = not on the page at your last visit. Remembered per device; the first visit marks nothing.
-  const items = [...document.querySelectorAll('.item')];
-  let fresh = new Set();
-  try {
-    fresh = new Set(JSON.parse(sessionStorage.getItem('sb-new') || '[]')); // survives reloads within this visit
-    const prev = JSON.parse(localStorage.getItem('sb-seen') || 'null');
-    if (prev) {
-      const seen = new Set(prev);
-      items.forEach((it) => { if (!seen.has(it.dataset.id)) fresh.add(it.dataset.id); });
-    }
-    localStorage.setItem('sb-seen', JSON.stringify(items.map((it) => it.dataset.id)));
-  } catch {}
-  const save = () => { try { sessionStorage.setItem('sb-new', JSON.stringify([...fresh])); } catch {} };
-  save();
-  // Show the date on an item taken out of its day section (before the time, if it has one).
-  const withDate = (it) => {
-    if (it.dataset.dated) return;
-    it.dataset.dated = '1';
-    const meta = it.querySelector('.meta'), last = meta.lastElementChild;
-    const date = Object.assign(document.createElement('span'), { textContent: it.dataset.date });
-    if (last && /[AP]M$/.test(last.textContent)) meta.insertBefore(date, last); else meta.append(date);
-  };
-  // Gather this visit's new items at the top of each view, so the counts match what's on top.
-  // (A story can be new to you but published days ago, e.g. from a newly added source.)
-  ['brief', 'stores'].forEach((id) => {
-    const pane = document.getElementById(id);
-    const mine = [...pane.querySelectorAll('.item')].filter((it) => fresh.has(it.dataset.id));
-    if (!mine.length) return;
-    const sec = document.createElement('section');
-    sec.className = 'day new-group';
-    sec.innerHTML = '<h2>New since your last visit</h2><ol class="items"></ol>';
-    const ol = sec.querySelector('ol');
-    mine.forEach((it) => { withDate(it); ol.append(it); });
-    const first = pane.querySelector('.day');
-    pane.insertBefore(sec, first || pane.querySelector('.none'));
-  });
-  const badge = (el) => el.querySelector('.badge') || el.appendChild(Object.assign(document.createElement('b'), { className: 'badge' }));
-  const setBadge = (el, n) => { const b = badge(el); b.textContent = n; b.hidden = n === 0; };
-  const newIn = (pane) => [...document.getElementById(pane).querySelectorAll('.item')].filter((it) => fresh.has(it.dataset.id));
-  const paint = () => {
-    items.forEach((it) => {
-      const isNew = fresh.has(it.dataset.id);
-      it.classList.toggle('is-new', isNew);
-      const tag = it.querySelector('.new-tag');
-      if (isNew && !tag) { const meta = it.querySelector('.meta'); meta.insertBefore(Object.assign(document.createElement('span'), { className: 'new-tag', textContent: 'New' }), meta.querySelector('.save')?.nextSibling ?? meta.firstChild); }
-      if (!isNew && tag) tag.remove();
-    });
-    views.forEach((v) => setBadge(v, v.dataset.view === 'saved' ? 0 : newIn(v.dataset.view).length));
-    markRead.hidden = fresh.size === 0;
-  };
-  // Opening a story marks it read.
-  items.forEach((it) => it.addEventListener('click', (e) => {
-    if (e.target.closest('a') && fresh.delete(it.dataset.id)) { save(); paint(); apply(); }
-  }));
-  markRead.addEventListener('click', () => { fresh.clear(); save(); paint(); apply(); });
-
-  // Saved: a copy of each saved item is kept in this browser, so it stays after it drops off the page.
-  const savedPane = document.getElementById('saved');
-  const savedList = savedPane.querySelector('ol');
-  const savedTab = views.find((v) => v.dataset.view === 'saved');
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem('sb-saved') || '[]'); } catch {}
-  const storeSaved = () => { try { localStorage.setItem('sb-saved', JSON.stringify(saved)); } catch {} };
-  const isSaved = (id) => saved.some((s) => s.id === id);
-  const addSaveBtn = (it) => it.querySelector('.meta').prepend(Object.assign(document.createElement('button'), {
-    className: 'save', type: 'button',
-    innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
-  }));
-  const snapshot = (it) => {
-    const c = it.cloneNode(true);
-    c.classList.remove('is-new', 'hidden');
-    c.querySelectorAll('.new-tag, .save').forEach((e) => e.remove());
-    withDate(c);
-    return c.outerHTML;
-  };
-  const renderSaved = () => {
-    savedList.innerHTML = saved.map((s) => s.html).join('');
-    savedList.querySelectorAll('.item').forEach(addSaveBtn);
-    savedPane.querySelector('.saved-empty').classList.toggle('hidden', saved.length > 0);
-    savedTab.querySelector('.n').textContent = saved.length;
-    document.querySelectorAll('.save').forEach((b) => {
-      const on = isSaved(b.closest('.item').dataset.id);
-      b.setAttribute('aria-pressed', String(on));
-      b.setAttribute('aria-label', on ? 'Remove from saved' : 'Save for later');
-      b.title = on ? 'Saved (tap to remove)' : 'Save for later';
-    });
-  };
-  items.forEach(addSaveBtn);
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('.save');
-    if (!b) return;
-    const it = b.closest('.item'), id = it.dataset.id;
-    if (isSaved(id)) saved = saved.filter((s) => s.id !== id);
-    else saved.unshift({ id, html: snapshot(it), savedAt: Date.now() });
-    storeSaved(); renderSaved(); apply();
-  });
-  renderSaved();
-  const apply = () => {
-    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.cat === cat)));
-    views.forEach((v) => v.setAttribute('aria-pressed', String(v.dataset.view === view)));
-    document.querySelectorAll('.view-pane').forEach((p) => p.classList.toggle('hidden', p.id !== view));
-    const pane = document.getElementById(view);
-    const all = [...pane.querySelectorAll('.item')];
-    chips.forEach((c) => {
-      const n = all.filter((it) => c.dataset.cat === 'all' || it.dataset.cat === c.dataset.cat).length;
-      c.querySelector('span').textContent = n;
-      setBadge(c, view === 'saved' ? 0 : all.filter((it) => (c.dataset.cat === 'all' || it.dataset.cat === c.dataset.cat) && fresh.has(it.dataset.id)).length);
-    });
-    let shown = 0;
-    pane.querySelectorAll('.day').forEach((day) => {
-      let n = 0;
-      day.querySelectorAll('.item').forEach((it) => {
-        const on = cat === 'all' || it.dataset.cat === cat;
-        it.classList.toggle('hidden', !on);
-        if (on) n++;
-      });
-      day.classList.toggle('hidden', n === 0);
-      shown += n;
-    });
-    const none = pane.querySelector('.none');
-    if (none) none.classList.toggle('hidden', shown > 0 || !pane.querySelector('.day .item'));
-    try { localStorage.setItem('sb-cat', cat); localStorage.setItem('sb-view', view); } catch {}
-  };
-  chips.forEach((c) => c.addEventListener('click', () => { cat = c.dataset.cat; apply(); }));
-  views.forEach((v) => v.addEventListener('click', () => { view = v.dataset.view; apply(); }));
-  try {
-    const sc = localStorage.getItem('sb-cat'), sv = localStorage.getItem('sb-view');
-    if (chips.some((c) => c.dataset.cat === sc)) cat = sc;
-    if (views.some((v) => v.dataset.view === sv)) view = sv;
-  } catch {}
-  paint();
-  apply();
-})();
-</script>
+const SYNC = ${JSON.stringify(SYNC_CONFIG?.url ? SYNC_CONFIG : null)};
+${CLIENT_JS}</script>
 </body>
 </html>
 `;
