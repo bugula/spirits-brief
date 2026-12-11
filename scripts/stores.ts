@@ -165,6 +165,11 @@ export const STORE_LISTINGS: StoreListing[] = [
   shop('Hi Proof', 'Mezcal', 'Agave', 'https://www.hiproof.com/collections/mezcal'),
   shop('Hi Proof', 'Cognac/Armagnac/Brandy', 'Brandy', 'https://www.hiproof.com/collections/cognac-armagnac-brandy'),
   shop('Hi Proof', 'Sake', 'Sake & Shochu', 'https://www.hiproof.com/collections/sake-all'),
+  shop("Chip's Liquor", 'Mezcal', 'Agave', 'https://chipsliquor.com/collections/mezcal'),
+  shop("Chip's Liquor", 'Rum', 'Other spirits', 'https://chipsliquor.com/collections/rum'),
+  shop("Chip's Liquor", 'Brandy', 'Brandy', 'https://chipsliquor.com/collections/brandy'),
+  shop("Chip's Liquor", 'Cognac', 'Brandy', 'https://chipsliquor.com/collections/cognac'),
+  shop("Chip's Liquor", 'Sake', 'Sake & Shochu', 'https://chipsliquor.com/collections/sake-soju'),
 ];
 
 export type Product = { id: string; name: string; url: string; image?: string; price?: string; size?: string };
