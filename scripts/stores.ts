@@ -170,6 +170,13 @@ export const STORE_LISTINGS: StoreListing[] = [
   shop("Chip's Liquor", 'Brandy', 'Brandy', 'https://chipsliquor.com/collections/brandy'),
   shop("Chip's Liquor", 'Cognac', 'Brandy', 'https://chipsliquor.com/collections/cognac'),
   shop("Chip's Liquor", 'Sake', 'Sake & Shochu', 'https://chipsliquor.com/collections/sake-soju'),
+  { ...shop('Armagnac.de', 'Armagnac', 'Brandy', 'https://www.armagnac.de/en/collections/armagnac'), currency: '€' },
+  { ...shop('Armagnac.de', 'Cognac', 'Brandy', 'https://www.armagnac.de/en/collections/cognac'), currency: '€' },
+  { ...shop('Armagnac.de', 'Brandy', 'Brandy', 'https://www.armagnac.de/en/collections/braende'), currency: '€' },
+  { ...shop('Armagnac.de', 'Rum', 'Other spirits', 'https://www.armagnac.de/en/collections/rum'), currency: '€' },
+  // A brand the user follows: only Swell de Spirits bottles from the whisky collection.
+  { ...shop('Armagnac.de', 'Swell de Spirits', 'Whiskey', 'https://www.armagnac.de/en/collections/whisky'), currency: '€', match: /Swell de Spirits/i,
+    link: 'https://www.armagnac.de/en/collections/whisky?filter.p.vendor=Swell+de+Spirits' },
 ];
 
 export type Product = { id: string; name: string; url: string; image?: string; price?: string; size?: string };
@@ -298,6 +305,7 @@ type ShopifyProduct = {
   id: number;
   title: string;
   handle: string;
+  vendor?: string;
   product_type?: string;
   tags?: string[] | string;
   published_at?: string;
@@ -344,12 +352,13 @@ function shopifyProducts(collectionUrl: string): Promise<ShopifyProduct[]> {
 }
 
 async function readShopify(l: StoreListing): Promise<Product[]> {
-  const origin = new URL(l.url).origin;
+  // Keeps a locale prefix such as /en, so links open in the same language.
+  const origin = l.url.replace(/\/collections\/.*$/, "");
   const out: Product[] = [];
   {
     for (const p of await shopifyProducts(l.url)) {
       const tags = Array.isArray(p.tags) ? p.tags.join(' ') : (p.tags ?? '');
-      const desc = `${p.title} ${p.product_type ?? ''} ${tags}`;
+      const desc = `${p.title} ${p.vendor ?? ''} ${p.product_type ?? ''} ${tags}`;
       if ((l.match && !l.match.test(desc)) || l.exclude?.test(desc)) continue;
       const v = p.variants?.[0];
       const img = p.images?.[0]?.src;

@@ -148,6 +148,21 @@ export const WEB_SOURCES: WebSource[] = [
   },
   {
     kind: 'feed',
+    name: "Hors d'Age",
+    url: 'https://horsdage.fr/feed/',
+    category: 'Brandy', // cognac and armagnac tasting notes
+    defaultTag: 'review',
+  },
+  {
+    kind: 'feed',
+    name: 'More Drams, Less Drama',
+    url: 'https://moredramslessdrama.com/feed/',
+    category: 'Whiskey',
+    byKeywords: true,
+    defaultTag: 'review',
+  },
+  {
+    kind: 'feed',
     name: 'Brandy Reviews',
     url: 'https://brandyreviews.com/feed/',
     category: 'Brandy',
