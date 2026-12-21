@@ -4,7 +4,7 @@
 import { categoryFor, type Category } from '../src/server/sources.ts';
 import { decodeEntities } from '../src/server/web.ts';
 
-type Kind = 'woo-html' | 'woo-api' | 'finedrams' | 'bigcommerce' | 'prestashop' | 'shopify' | 'bottlerepublic' | 'cityhive';
+type Kind = 'woo-html' | 'woo-api' | 'finedrams' | 'bigcommerce' | 'prestashop' | 'shopify' | 'bottlerepublic' | 'cityhive' | 'malternative';
 
 export type StoreListing = {
   store: string;
@@ -177,9 +177,15 @@ export const STORE_LISTINGS: StoreListing[] = [
   // A brand the user follows: only Swell de Spirits bottles from the whisky collection.
   { ...shop('Armagnac.de', 'Swell de Spirits', 'Whiskey', 'https://www.armagnac.de/en/collections/whisky'), currency: '€', match: /Swell de Spirits/i,
     link: 'https://www.armagnac.de/en/collections/whisky?filter.p.vendor=Swell+de+Spirits' },
+  // Producers and small bottlers the user follows: whole stores, newest first where possible.
+  { store: 'Swell de Spirits', label: 'All bottles', category: 'keywords', kind: 'shopify', url: 'https://www.swelldespirits.com/en/collections/all', currency: '€',
+    link: 'https://www.swelldespirits.com/en' },
+  { store: 'Amateur Spirit', label: 'All bottles', category: 'keywords', kind: 'woo-api',
+    url: 'https://amateurspirit.com/wp-json/wc/store/v1/products?orderby=date&order=desc&per_page=50', link: 'https://amateurspirit.com/' },
+  { store: 'Malternative Belgium', label: 'Latest bottlings', category: 'keywords', kind: 'malternative', url: 'https://www.malternative-belgium.com/?Lng=en' },
 ];
 
-export type Product = { id: string; name: string; url: string; image?: string; price?: string; size?: string };
+export type Product = { id: string; name: string; /** Store category, used to file items whose names say nothing. */ type?: string; url: string; image?: string; price?: string; size?: string };
 
 export type StoreItem = Product & {
   store: string;
@@ -234,12 +240,31 @@ type WooApiProduct = {
   permalink: string;
   images?: { src: string; thumbnail?: string }[];
   prices?: { price: string; currency_minor_unit: number; currency_symbol: string };
+  categories?: { name: string }[];
 };
 function parseWooApi(json: string): Product[] {
   return (JSON.parse(json) as WooApiProduct[]).map((p) => {
     const img = p.images?.[0]?.thumbnail ?? p.images?.[0]?.src;
     const price = p.prices ? `${p.prices.currency_symbol}${(Number(p.prices.price) / 10 ** p.prices.currency_minor_unit).toFixed(2)}` : undefined;
-    return { id: String(p.id), name: decodeEntities(p.name), url: p.permalink, ...(img ? { image: img } : {}), ...(price ? { price } : {}) };
+    const type = p.categories?.map((c) => decodeEntities(c.name)).join(' ');
+    return { id: String(p.id), name: decodeEntities(p.name), url: p.permalink, ...(type ? { type } : {}), ...(img ? { image: img } : {}), ...(price ? { price } : {}) };
+  });
+}
+
+// Malternative Belgium: a home page showing its latest bottlings as product cards.
+function parseMalternative(html: string, base: string): Product[] {
+  const ms = cards(html, /<a href="([^"]+)" class="product-name"><strong>([^<]+)/);
+  return ms.map((m, i) => {
+    const before = html.slice(Math.max(0, m.index - 6000), m.index);
+    const img = [...before.matchAll(/srcset="([^"]+\/ProductPhotos\/[^"]+?\.jpg)"/g)].pop()?.[1];
+    const pr = /class="price price1">\s*([\d.]+),<span class="decimals">(\d+)/.exec(chunk(html, ms, i))?.slice(1);
+    return {
+      id: m[1],
+      name: decodeEntities(m[2].trim()),
+      url: abs(m[1], base),
+      ...(img ? { image: abs(img, base) } : {}),
+      ...(pr ? { price: `€${pr[0]}.${pr[1]}` } : {}),
+    };
   });
 }
 
@@ -465,6 +490,8 @@ export async function readListing(l: StoreListing): Promise<Product[]> {
       return readBottleRepublic(l);
     case 'cityhive':
       return readCityHive(l);
+    case 'malternative':
+      return parseMalternative(await get(l.url), l.url);
   }
 }
 
@@ -529,7 +556,7 @@ export async function checkStores(state: StoreState, notes: string[], now = Date
     const fresh = known ? r.products.filter((p) => !known.includes(p.id)) : [];
     for (const p of fresh) {
       if (isUnwanted(p)) continue;
-      const category = r.l.category === 'keywords' ? (categoryFor(p.name, true) ?? 'Other spirits') : r.l.category;
+      const category = r.l.category === 'keywords' ? (categoryFor(`${p.name} ${p.type ?? ''}`, true) ?? 'Other spirits') : r.l.category;
       // Same product in two listings of one store (e.g. Authentic Spirits) is reported once.
       if (items.some((i) => i.store === r.l.store && i.id === p.id)) continue;
       items.push({ ...p, store: r.l.store, listing: r.l.label, category, foundAt: now });
